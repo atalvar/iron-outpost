@@ -51,6 +51,36 @@ run('grid=Array.from({length:R},()=>Array(C).fill(0));grid[8][7]=1;grid[8][8]=2;
 // Every pickup has a monotonic event ID, allowing online guests to hear all supply types once.
 run('start(1);let pickupIds=[];for(let type of pickups){collect(players[0],{type,life:1});pickupIds.push(players[0].lastPickup)}');assert(run('pickupIds.every((id,i)=>i===0||id>pickupIds[i-1])'));
 vm.runInContext(await readFile(new URL('../public/online.js',import.meta.url),'utf8'),sandbox);
-run('network={role:"host"};start(2);let audioEvents=[];sfx=t=>audioEvents.push(t);let guest={lastSeq:-1,started:false};let host={seq:0};let initial=snapshot(host);receiveSnapshot(guest,initial);let newer=JSON.parse(JSON.stringify(initial));newer.seq++;newer.players[1].lastPickup=1000;receiveSnapshot(guest,newer);receiveSnapshot(guest,newer);');assert.equal(run('audioEvents.filter(t=>t==="pickup").length'),1);
+run('network={role:"host"};start(2);let audioEvents=[];sfx=t=>audioEvents.push(t);let guest={lastSeq:-1,started:false};let host={seq:0};let initial=snapshot(host);delete initial.soundEvents;receiveSnapshot(guest,initial);let newer=JSON.parse(JSON.stringify(initial));newer.seq++;newer.players[1].lastPickup=1000;receiveSnapshot(guest,newer);receiveSnapshot(guest,newer);');assert.equal(run('audioEvents.filter(t=>t==="pickup").length'),1);
 run('newer=JSON.parse(JSON.stringify(newer));newer.seq++;newer.players[1].lastPickup++;receiveSnapshot(guest,newer)');assert.equal(run('audioEvents.filter(t=>t==="pickup").length'),2);
 console.log('Overlapping direction keys, grid-aligned turns, flush wall stops, point-blank impacts, consistent paired tiles, and guest pickup audio events passed.');
+// New audio bank: each waveform is finite, bounded, and genuinely distinct.
+// Every sound has a useful peak and an envelope that returns toward zero.
+run('let soundPeaks=Object.fromEntries(Object.entries(CHIP_EFFECTS).map(([k,v])=>[k,Math.max(...chipWave(v).map(Math.abs))]));');
+assert(run('Object.values(soundPeaks).every(v=>v>.1&&v<=1)'));
+for(const name of ['shoot','brick','steel','boom','pickup','shield','coreBoom'])assert(run(`chipWave(CHIP_EFFECTS['${name}']).every(Number.isFinite)`));
+assert(run('Math.abs(chipWave(CHIP_EFFECTS.shoot).at(-1))<.05'));
+assert(run('chipWave(CHIP_EFFECTS.brick).join(",")!==chipWave(CHIP_EFFECTS.steel).join(",")'));
+assert(run('Math.abs(chipMotorWave()[0]-chipMotorWave().at(-1))<.01'));
+// Test the audio graph with a lightweight Web Audio stand-in.
+run(`let played=0,resumed=0,stopped=0;
+function param(){return {value:0,setTargetAtTime(v){this.value=v}}}
+function node(){return {connect(){},disconnect(){},gain:param(),playbackRate:param(),threshold:param(),knee:param(),ratio:param(),attack:param(),release:param(),start(){played++},stop(){stopped++}}}
+window.AudioContext=class{constructor(){this.currentTime=1;this.state='running';this.destination={}}createGain(){return node()}createDynamicsCompressor(){return node()}createBuffer(c,n,rate){let a=new Float32Array(n);return{getChannelData(){return a},duration:n/rate}}createBufferSource(){return node()}resume(){resumed++;return Promise.resolve()}}
+audioCtx=null;chipBus=null;chipEngine=null;chipEngineGain=null;soundOn=true;audioInit();`);
+assert(run('chipBuffers.size===Object.keys(CHIP_EFFECTS).length&&played===1&&resumed===1'));
+run('playSfx("shoot");playSfx("shoot");playSfx("brick");playSfx("steel")');assert.equal(run('played'),4);
+run('state="playing";network=null;players[0].move=1;tickAudio()');assert(run('chipEngineGain.gain.value>.06'));
+run('soundOn=false;tickAudio();playSfx("pickup")');assert.equal(run('played'),4);assert(run('chipEngineGain.gain.value===0&&chipBus.gain.value===0'));
+run('soundOn=true;state="paused";tickAudio()');assert(run('chipEngineGain.gain.value===0&&chipBus.gain.value>0'));
+// New snapshot cue stream: even a muted host sends a pickup and impacts,
+// and a guest receives each event exactly once across repeated snapshots.
+run('let originalRecord=sfx;'); // restore real sound recording in this VM via equivalent game script function below
+// The earlier compatibility test temporarily replaced sfx; re-read only that function.
+const gameText=await readFile(new URL('../public/game.js',import.meta.url),'utf8');
+vm.runInContext(gameText.slice(gameText.indexOf('function sfx(type)'),gameText.indexOf('function tickAudio()')),sandbox);
+run('network={role:"host"};start(2);let n7host={seq:0};let n7guest={lastSeq:-1,started:false};let baseline7=JSON.parse(JSON.stringify(snapshot(n7host)));network={role:"guest"};receiveSnapshot(n7guest,baseline7);network={role:"host"};soundOn=false;sfx("pickup");sfx("steel");sfx("brick");let frame7=JSON.parse(JSON.stringify(snapshot(n7host)));');
+assert(run('frame7.soundEvents.map(e=>e.type).slice(-3).join(",")==="pickup,steel,brick"'));
+run('network={role:"guest"};let guestCues=[];sfx=t=>guestCues.push(t);receiveSnapshot(n7guest,frame7);frame7.seq++;receiveSnapshot(n7guest,frame7);');
+assert.equal(run('guestCues.join(",")'),'pickup,steel,brick');
+console.log('Chip waveform bank, loop continuity, audio graph, mute behavior and deduplicated co-op event delivery passed.');

@@ -22,3 +22,5 @@ Six stage families rotate and vary on repeat: industrial outpost, frozen frontie
 Enemy spawn locations are unmarked and randomized along the northern edge. Enemies choose randomized breach or flank routes, occasionally make short detours, and actively shoot through masonry along their planned paths. A cannon impact clears a two-block-wide row of destructible terrain when both blocks exist. Movement and projectile collision use separate oriented hull footprints.
 
 Held direction keys use last-pressed priority, automatically falling back when released. Steering aligns to tile seams when safe, with a rotation-independent terrain collision footprint and consistent front-layer wall damage. Every collected supply produces an original retro sound on both online clients.
+
+The original arcade sound bank is synthesized from quantized pulse waves and clocked noise, including distinct brick and metal hits, pickups, explosions, ricochets and a quiet motor loop. Recent numbered sound cues are synchronized to co-op guests independently of the host’s mute setting.
