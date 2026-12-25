@@ -18,3 +18,5 @@ All graphics and sound effects are original procedural assets, not extracted fro
 Enemy routes use A* pathfinding, with breaching costs, dynamic congestion and alternate attacks on the core. Special enemies include Hunters, Gunners and Breachers. Dense maps include breakable masonry bands, reinforced steel, water, vegetation and ice.
 
 Six stage families rotate and vary on repeat: industrial outpost, frozen frontier, desert ruins, city blackout, volcanic quarry, alpine forest. Weapon tiers have distinct visible armor and cannon models. The campaign starts with four lives, eight core health points, slower waves and guaranteed early upgrade drops; enemy pressure gradually increases in later sectors.
+
+Enemy spawn locations are unmarked and randomized along the northern edge. Enemies choose randomized breach or flank routes, occasionally make short detours, and actively shoot through masonry along their planned paths. A cannon impact clears a two-block-wide row of destructible terrain when both blocks exist. Movement and projectile collision use separate oriented hull footprints.
