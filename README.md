@@ -17,7 +17,7 @@ All graphics and sound effects are original procedural assets, not extracted fro
 
 Enemy routes use A* pathfinding, with breaching costs, dynamic congestion and alternate attacks on the core. Special enemies include Hunters, Gunners and Breachers. Dense maps include breakable masonry bands, reinforced steel, water, vegetation and ice.
 
-Six stage families rotate and vary on repeat: industrial outpost, frozen frontier, desert ruins, city blackout, volcanic quarry, alpine forest. Weapon tiers have distinct visible armor and cannon models. The campaign starts with four lives, eight core health points, slower waves and guaranteed early upgrade drops; enemy pressure gradually increases in later sectors.
+Six stage families rotate and vary on repeat: industrial outpost, frozen frontier, desert ruins, city blackout, volcanic quarry, alpine forest. Weapon tiers have distinct visible armor and cannon models. The campaign starts with four lives, six core health points, faster waves and guaranteed early upgrade drops; enemy pressure gradually increases in later sectors.
 
 Enemy spawn locations are unmarked and randomized along the northern edge. Enemies choose randomized breach or flank routes, occasionally make short detours, and actively shoot through masonry along their planned paths. A cannon impact clears a two-block-wide row of destructible terrain when both blocks exist. Movement and projectile collision use separate oriented hull footprints.
 
@@ -30,3 +30,5 @@ Sector opening audio now plays at every stage, with an original two-voice arcade
 First-time players choose a public nickname. Clear times count active gameplay, freeze at completion, and are submitted to shared D1 leaderboards grouped by sector and solo/co-op mode. Each name/team keeps its best time; co-op submissions require host room credentials. These are community-reported browser times, not server-verified competitive records. Apply both SQL migrations when self-hosting.
 
 The right-hand leaderboard stays visible during play, tracks sector and mode transitions, supports browsing other sectors, and refreshes after a clear or every 15 seconds.
+
+Rebalanced waves start at 11 enemies (15 in co-op), grow by three per sector, and deploy up to four at once (six in co-op). Enemy movement and firing accelerate, close-range tanks take opportunities to shoot at players, and supply drops/automatic lives are less frequent. Previous clear times remain available via the leaderboard’s Wave balance selector; new times use a separate record namespace for fair comparison.

@@ -25,3 +25,10 @@ assert.equal((await records('list',{mode:'coop',sector:1})).records[0].display_n
 assert.equal((await records('list',{mode:'solo',sector:1})).records.length,2);
 assert.equal((await worker.fetch(new Request('https://test.invalid/records.js'),env)).status,200);
 console.log('Public solo/co-op sector rankings, best-time updates, nicknames, validation, and authenticated team submissions passed.');
+// Balance-specific records keep the earlier times available but cannot mix with new waves.
+assert.equal((await records('submit',{...solo,ruleset:'rebalanced',clearMs:42000})).personalBest,true);
+assert.equal((await records('list',{mode:'solo',sector:1,ruleset:'rebalanced'})).records[0].clear_ms,42000);
+assert.equal((await records('list',{mode:'solo',sector:1,ruleset:'previous'})).records.length,2);
+assert.equal((await records('list',{mode:'solo',sector:1})).records[1].clear_ms,28000);
+assert.equal((await records('list',{mode:'solo',sector:1,ruleset:'invalid'})).status,400);
+console.log('Previous and rebalanced leaderboard records remain separated.');

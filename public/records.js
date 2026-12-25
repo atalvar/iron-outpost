@@ -15,16 +15,16 @@ $('cancelNickname').onclick=()=>{$('nicknameDialog').close();nicknameCallback=nu
 $('nicknameDialog').addEventListener('cancel',()=>{nicknameCallback=null});
 async function recordsCall(action,body){const r=await fetch(RECORD_ORIGIN+'/api/records/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Records unavailable');return d}
 function currentRecordSelection(){
-  return {mode:network||mode===2?'coop':'solo',sector:Math.min(500,Math.max(1,stage))};
+  return {mode:network||mode===2?'coop':'solo',sector:Math.min(500,Math.max(1,stage)),ruleset:'rebalanced'};
 }
 function selectedRecords(){
-  return {mode:$('recordMode').value==='coop'?'coop':'solo',sector:Math.min(500,Math.max(1,Math.floor(Number($('recordSector').value)||1)))};
+  return {mode:$('recordMode').value==='coop'?'coop':'solo',sector:Math.min(500,Math.max(1,Math.floor(Number($('recordSector').value)||1))),ruleset:$('recordRuleset').value==='previous'?'previous':'rebalanced'};
 }
-const recordKey=({mode,sector})=>mode+':'+sector;
+const recordKey=({mode,sector,ruleset})=>mode+':'+sector+':'+(ruleset||'rebalanced');
 function showRecordNotice(key,message){lastNoticeKey=key;lastRecordNotice=message;if(recordKey(selectedRecords())===key)$('recordStatus').textContent=message}
 async function submitClear(sector,clearMs,score){
   if(network?.role==='guest'||!playerNickname)return;
-  const coop=mode===2,body={mode:coop?'coop':'solo',sector,clearMs,score,name:playerNickname},key=recordKey(body);
+  const coop=mode===2,body={mode:coop?'coop':'solo',sector,clearMs,score,name:playerNickname,ruleset:'rebalanced'},key=recordKey(body);
   if(coop){if(!network?.guestName)return;body.code=network.code;body.token=network.token}
   try{
     const data=await recordsCall('submit',body);
@@ -54,7 +54,7 @@ async function loadRecords(quiet=false){
 function syncRecordsToGame(){
   const selection=currentRecordSelection(),key=recordKey(selection);
   if(key!==lastGameSelection){
-    lastGameSelection=key;$('recordMode').value=selection.mode;$('recordSector').value=selection.sector;lastClearSeen=null;loadRecords();
+    lastGameSelection=key;$('recordMode').value=selection.mode;$('recordSector').value=selection.sector;$('recordRuleset').value=selection.ruleset;lastClearSeen=null;loadRecords();
   }
   if(clearTime!=null&&clearTime!==lastClearSeen&&state==='playing'){
     lastClearSeen=clearTime;
@@ -63,7 +63,7 @@ function syncRecordsToGame(){
   if(clearTime==null)lastClearSeen=null;
 }
 $('leaderboards').onclick=()=>{$('recordPanel').scrollIntoView({block:'nearest',behavior:'smooth'});$('recordPanel').focus({preventScroll:true});loadRecords(true)};
-$('recordMode').onchange=()=>loadRecords();$('recordSector').onchange=()=>loadRecords();$('refreshRecords').onclick=()=>loadRecords(true);
+$('recordRuleset').onchange=()=>loadRecords();$('recordMode').onchange=()=>loadRecords();$('recordSector').onchange=()=>loadRecords();$('refreshRecords').onclick=()=>loadRecords(true);
 $('changeNickname').onclick=()=>{if(network||state==='playing'||state==='paused'){$('recordStatus').textContent='Return to the main menu to change your nickname.';return}requireNickname(()=>loadRecords(true),true)};
 syncRecordsToGame();
 setInterval(()=>{if(!document.hidden)loadRecords(true)},15000);

@@ -59,8 +59,10 @@ async function recordsAPI(req,env,path){
   let b;try{b=JSON.parse(raw)}catch{return json({error:'Invalid packet'},400)}
   if(!b||!['solo','coop'].includes(b.mode)||!Number.isInteger(b.sector)||b.sector<1||b.sector>500)return json({error:'Invalid sector or mode'},400);
   const db=env.DB;
+  const ruleset=b.ruleset??'previous';if(!['previous','rebalanced'].includes(ruleset))return json({error:'Invalid ruleset'},400);
+  const prefix=ruleset==='rebalanced'?'rebalanced:':'';
   if(path==='/api/records/list'){
-    const rows=await db.prepare('SELECT display_name,clear_ms,score FROM sector_records WHERE mode=? AND sector=? ORDER BY clear_ms ASC,score DESC,recorded_at ASC LIMIT 20').bind(b.mode,b.sector).all();
+    const rows=await db.prepare("SELECT display_name,clear_ms,score FROM sector_records WHERE mode=? AND sector=? AND (CASE WHEN ?=1 THEN entrant_key LIKE ? ELSE entrant_key NOT LIKE '%:%' END) ORDER BY clear_ms ASC,score DESC,recorded_at ASC LIMIT 20").bind(b.mode,b.sector,ruleset==='rebalanced'?1:0,prefix+'%').all();
     return json({records:rows.results});
   }
   if(path!=='/api/records/submit')return json({error:'Unknown action'},404);
@@ -74,7 +76,7 @@ async function recordsAPI(req,env,path){
   }else{
     const name=cleanName(b.name);if(!name)return json({error:'Choose a valid nickname'},400);names=[name];
   }
-  const key=names.map(n=>n.toLowerCase()).sort().join('|'),display=names.join(' + ');
+  const key=prefix+names.map(n=>n.toLowerCase()).sort().join('|'),display=names.join(' + ');
   const result=await db.prepare('INSERT INTO sector_records(mode,sector,entrant_key,display_name,clear_ms,score,recorded_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(mode,sector,entrant_key) DO UPDATE SET display_name=excluded.display_name,clear_ms=excluded.clear_ms,score=excluded.score,recorded_at=excluded.recorded_at WHERE excluded.clear_ms<sector_records.clear_ms OR (excluded.clear_ms=sector_records.clear_ms AND excluded.score>sector_records.score)').bind(b.mode,b.sector,key,display,b.clearMs,b.score,Date.now()).run();
   return json({ok:true,personalBest:result.meta.changes>0});
 }

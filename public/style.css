@@ -31,3 +31,5 @@
 @media(min-width:781px){.records-panel{order:0}}
 @media(max-width:780px){.records-panel{grid-row:span 2}.records-panel .record-scroll{max-height:250px}}
 @media(max-width:480px){.records-panel{grid-row:auto}}
+
+.records-panel .balance-filter{margin-top:8px;display:grid;grid-template-columns:1fr minmax(0,1.4fr);gap:8px;align-items:center}.records-panel .balance-filter select{margin:0}
