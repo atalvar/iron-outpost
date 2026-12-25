@@ -108,7 +108,7 @@ console.log('Mobility upgrades, direct turns, wall stops, corner assistance, sec
 // The inline leaderboard follows gameplay, allows other sectors to be browsed,
 // and refreshes from the same API without opening a dialog or pausing play.
 const markup=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
-assert(markup.includes('<section id="recordPanel"')&&markup.indexOf('id="recordPanel"')>markup.indexOf('<aside>')&&markup.indexOf('id="recordPanel"')<markup.indexOf('</aside>'));
+assert(markup.includes('<section id="recordPanel"')&&markup.indexOf('id="recordPanel"')>markup.indexOf('<aside id="gameSidebar">')&&markup.indexOf('id="recordPanel"')<markup.indexOf('</aside>'));
 assert(!markup.includes('id="recordDialog"'));
 const recordNodes={},calls=[];
 function recordNode(id){return recordNodes[id]??={id,value:'',textContent:'',children:[],classList:{add(){}},addEventListener(){},replaceChildren(){this.children=[]},appendChild(n){this.children.push(n)},focus(){},scrollIntoView(){}}}
@@ -130,7 +130,31 @@ run('players[0].lives=2;pending=0;enemies=[];update(.016)');assert.equal(run('pl
 run('setStage(3,true);pending=0;enemies=[];update(.016)');assert.equal(run('players[0].lives'),3);
 run('start(1);grid=Array.from({length:R},()=>Array(C).fill(0));pbox=players[0];pbox.x=240;pbox.y=192;pbox.shield=0;testEnemy={x:128,y:192,dir:2,team:"enemy",kind:"basic",cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];shots=[];');
 assert.equal(run('enemyTarget(testEnemy,2)?.aim'),1);
-run('enemyAI(testEnemy,.016)');assert(run('shots.some(b=>b.team==="enemy"&&b.vx>0)'));
+run('let oldRandom=Math.random;Math.random=()=>.10;testEnemy.nextPlayerDecision=0;enemyAI(testEnemy,.016);');assert(run('testEnemy.aimDir===1&&testEnemy.dir===1&&shots.length===0'));run('for(let i=0;i<30&&shots.length===0;i++){elapsed+=.016;enemyAI(testEnemy,.016)}');assert(run('shots.some(b=>b.team==="enemy"&&b.vx>0)&&testEnemy.fireHold>0&&testEnemy.dir===1'));run('Math.random=oldRandom');
 assert.equal(recordNodes.recordRuleset.value,'rebalanced');assert(calls.some(c=>c.url.endsWith('submit')&&c.body.ruleset==='rebalanced'));
 recordNodes.recordRuleset.value='previous';await recordNodes.recordRuleset.onchange();assert.equal(calls.at(-1).body.ruleset,'previous');
 console.log('Balanced wave pressure, co-op scaling, extra-life cadence, shorter boosts, opportunistic fire, and ruleset filtering passed.');
+// Shots use the front centerline in every orientation and hold the tank's facing long enough
+// for the shot to leave the cannon, rather than snapping sideways on the next frame.
+for(let direction=0;direction<4;direction++){
+  run(`start(1);grid=Array.from({length:R},()=>Array(C).fill(0));testEnemy={netId:999,x:256,y:256,dir:${direction},team:'enemy',kind:'basic',cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];shots=[];shoot(testEnemy);`);
+  assert.equal(run('shots.length'),1);assert(run('shots[0].vx*dirs[testEnemy.dir][0]+shots[0].vy*dirs[testEnemy.dir][1]>0'));
+  assert(run('Math.abs((shots[0].x-testEnemy.x)*dirs[testEnemy.dir][1]-(shots[0].y-testEnemy.y)*dirs[testEnemy.dir][0])<.001'));
+  run('for(let i=0;i<12;i++){elapsed+=.016;enemyAI(testEnemy,.016)}');
+  assert.equal(run('testEnemy.dir'),direction);assert(run('testEnemy.x===256&&testEnemy.y===256&&testEnemy.fireHold>0&&testEnemy.move===0'));
+}
+// Individual decisions may skip an exposed player, wait, then aim after a later random check.
+run('start(1);grid=Array.from({length:R},()=>Array(C).fill(0));pbox=players[0];pbox.x=240;pbox.y=192;pbox.shield=0;testEnemy={netId:123,x:128,y:192,dir:2,team:"enemy",kind:"basic",cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];shots=[];elapsed=0;Math.random=()=>.99;');
+assert(!run('maybePlayerShot(testEnemy,2)'));assert(run('testEnemy.nextPlayerDecision>1&&testEnemy.aimDir==null'));
+run('Math.random=()=>.05');assert(!run('maybePlayerShot(testEnemy,2)'));run('elapsed=testEnemy.nextPlayerDecision+.01');assert(run('maybePlayerShot(testEnemy,2)'));assert.equal(run('testEnemy.aimDir'),1);
+run('pbox.y+=32;for(let i=0;i<30&&testEnemy.aimDir!=null;i++)serviceEnemyFire(testEnemy,.016)');assert.equal(run('shots.length'),0);run('Math.random=oldRandom');
+console.log('Front-only cannon direction, recoil-facing lock, randomized targeting and aim cancellation passed.');
+// The tactical brief is removed, with explicit sidebar/game anchors for responsive height synchronization.
+assert(!markup.includes('TACTICAL BRIEF'));assert(markup.includes('id="gameWindow"')&&markup.includes('id="gameSidebar"'));
+const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');assert(css.includes('height:var(--game-window-height,auto)')&&css.includes('max-height:var(--game-window-height,none)'));
+recordNodes.gameWindow.getBoundingClientRect=()=>({height:812});let sidebarHeight='';recordNodes.gameSidebar.style={setProperty(name,value){if(name==='--game-window-height')sidebarHeight=value}};
+vm.runInContext('syncSidebarHeight()',ui);assert.equal(sidebarHeight,'812px');
+console.log('Responsive sidebar height synchronizes with the game panel.');
+// A co-op guest must not interpolate a firing tank sideways away from its cannon.
+run('network={role:"host"};start(2);grid=Array.from({length:R},()=>Array(C).fill(0));testEnemy={netId:876,x:120,y:192,dir:2,team:"enemy",kind:"basic",cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];let aimHost={seq:0},aimGuest={started:false,lastSeq:-1};let aimFirst=JSON.parse(JSON.stringify(snapshot(aimHost)));network={role:"guest"};receiveSnapshot(aimGuest,aimFirst);network={role:"host"};enemies[0].x=143;enemies[0].dir=1;enemies[0].fireDir=1;enemies[0].fireHold=.24;let aimNext=JSON.parse(JSON.stringify(snapshot(aimHost)));network={role:"guest"};receiveSnapshot(aimGuest,aimNext);');assert(run('enemies[0].x===143&&enemies[0].dir===1&&enemies[0].tx===143&&enemies[0].fireHold>0'));
+console.log('Guest firing pose and position are synchronized without side drift.');

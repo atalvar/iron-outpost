@@ -248,8 +248,8 @@ function moveTank(p,dir,speed,dt){
   }
   p.move=travel>.01?1:0;p.walk+=travel;p.slide=p.move&&onIce(p)?.28:0;return !!p.move;
 }
-function shoot(p){if(p.cd>0||p.dead||p.respawn>0)return;let a=dirs[p.dir],tier=p.tier||1,enemy=p.team==='enemy';let n=enemy?Math.min(295,216+stage*10):(360+40*(tier-1));shots.push({netId:++entitySerial,x:p.x+a[0]*(Math.max(bounds(p).rx,bounds(p).ry)-1),y:p.y+a[1]*(Math.max(bounds(p).rx,bounds(p).ry)-1),vx:a[0]*n,vy:a[1]*n,owner:p,team:p.team,tier,life:2.7});p.cd=enemy?(p.kind==='gunner'?.88:p.kind==='raider'?1.16:p.kind==='hunter'?1.32:p.kind==='breacher'?1.88:1.65+rand()*.55)*enemyFireScale(stage):[.34,.285,.23,.19][tier-1];p.recoil=.09;sfx(enemy?'enemyShoot':'shoot')}
-function spawnEnemy(){if(pending<=0)return;let positions=Array.from({length:Math.floor((W-64)/T)+1},(_,i)=>32+i*T);for(let i=positions.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[positions[i],positions[j]]=[positions[j],positions[i]]}let x=positions.find(x=>passable(x,32,null,15));if(x===undefined)return;const q=rand();let kind;if(stage===1){kind=spawnedCount===0?'basic':spawnedCount===2?'hunter':spawnedCount===4?'gunner':spawnedCount===8?'heavy':q<.36?'scout':q<.68?'basic':q<.88?'raider':'hunter'}else if(stage===2){kind=spawnedCount===2?'gunner':spawnedCount===5?'hunter':spawnedCount===8?'heavy':q<.24?'scout':q<.49?'basic':q<.70?'raider':q<.85?'heavy':'hunter'}else{kind=pending%7===0?'hunter':pending%8===0?'breacher':pending%6===0?'gunner':q<.20?'scout':q<.39?'basic':q<.57?'raider':q<.70?'heavy':q<.82?'gunner':q<.94?'hunter':'breacher'}const hp=kind==='heavy'?(stage<4?2:stage<9?3:4):kind==='breacher'?(stage<7?2:3):1;enemies.push({netId:++entitySerial,x,y:32,dir:2,team:'enemy',kind,hp,max:hp,tier:kind==='breacher'?4:kind==='heavy'&&stage>3?2:1,cd:1.0,navPath:[],navBlocked:0,drop:isSupplyCarrier(spawnedCount,mode),dead:false,move:0,walk:0,spawn:1.0});pending--;spawnedCount++;}
+function shoot(p){if(p.cd>0||p.dead||p.respawn>0||p.team==='enemy'&&(p.spawn>0||p.aimDir!=null||p.fireHold>0))return;let a=dirs[p.dir],tier=p.tier||1,enemy=p.team==='enemy';let n=enemy?Math.min(295,216+stage*10):(360+40*(tier-1));shots.push({netId:++entitySerial,x:p.x+a[0]*(Math.max(bounds(p).rx,bounds(p).ry)-1),y:p.y+a[1]*(Math.max(bounds(p).rx,bounds(p).ry)-1),vx:a[0]*n,vy:a[1]*n,owner:p,team:p.team,tier,life:2.7});p.cd=enemy?(p.kind==='gunner'?.88:p.kind==='raider'?1.16:p.kind==='hunter'?1.32:p.kind==='breacher'?1.88:1.65+rand()*.55)*enemyFireScale(stage):[.34,.285,.23,.19][tier-1];p.recoil=enemy?.13:.09;if(enemy){p.fireDir=p.dir;p.fireHold=.24;p.move=0}sfx(enemy?'enemyShoot':'shoot')}
+function spawnEnemy(){if(pending<=0)return;let positions=Array.from({length:Math.floor((W-64)/T)+1},(_,i)=>32+i*T);for(let i=positions.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[positions[i],positions[j]]=[positions[j],positions[i]]}let x=positions.find(x=>passable(x,32,null,15));if(x===undefined)return;const q=rand();let kind;if(stage===1){kind=spawnedCount===0?'basic':spawnedCount===2?'hunter':spawnedCount===4?'gunner':spawnedCount===8?'heavy':q<.36?'scout':q<.68?'basic':q<.88?'raider':'hunter'}else if(stage===2){kind=spawnedCount===2?'gunner':spawnedCount===5?'hunter':spawnedCount===8?'heavy':q<.24?'scout':q<.49?'basic':q<.70?'raider':q<.85?'heavy':'hunter'}else{kind=pending%7===0?'hunter':pending%8===0?'breacher':pending%6===0?'gunner':q<.20?'scout':q<.39?'basic':q<.57?'raider':q<.70?'heavy':q<.82?'gunner':q<.94?'hunter':'breacher'}const hp=kind==='heavy'?(stage<4?2:stage<9?3:4):kind==='breacher'?(stage<7?2:3):1;enemies.push({netId:++entitySerial,x,y:32,dir:2,team:'enemy',kind,hp,max:hp,tier:kind==='breacher'?4:kind==='heavy'&&stage>3?2:1,cd:1.0,nextPlayerDecision:elapsed+.45+Math.random()*.9,navPath:[],navBlocked:0,drop:isSupplyCarrier(spawnedCount,mode),dead:false,move:0,walk:0,spawn:1.0});pending--;spawnedCount++;}
 function burst(x,y,color,n=14,power=90){for(let i=0;i<n;i++){let angle=rand()*Math.PI*2,s=rand()*power+12;particles.push({x,y,vx:Math.cos(angle)*s,vy:Math.sin(angle)*s,life:.25+rand()*.65,max:.9,color,size:1.5+rand()*4})}}
 function explosion(x,y,large=false){burst(x,y,'#ffc365',large?31:16,large?150:100);burst(x,y,'#e96939',large?23:9);burst(x,y,'#6b7162',large?24:12,60);particles.push({x,y,life:.32,max:.32,r:large?28:13,ring:true,color:'#ffd28d'});shake=Math.max(shake,large?5:2);sfx(large?'boom':'coreBoom')}
 function killEnemy(e,owner,allowDrop=true){if(e.dead)return;e.dead=true;score(owner,({heavy:350,scout:150,breacher:450,gunner:300,hunter:250})[e.kind]||200);explosion(e.x,e.y,true);if(e.drop&&allowDrop){let type;if(upgradeDrops<(mode===2?2:1)&&players.some(p=>p.tier<4)){type='upgrade';upgradeDrops++}else if(speedDrops<(mode===2?2:1)&&players.some(p=>(p.speedLevel||0)<3)){type='speed';speedDrops++}else{const q=rand();type=q<.24?'upgrade':q<.40?'speed':q<.60?'shield':q<.70?'life':q<.86?'fortify':q<.97?'freeze':'blast';if(type==='speed'&&players.every(p=>p.dead||(p.speedLevel||0)>=3)||type==='upgrade'&&players.every(p=>p.dead||p.tier>=4))type='shield'}items.push({x:e.x,y:e.y,type,life:18});sfx('supply')}}
@@ -336,21 +336,58 @@ function wanderPath(e,here){const r=Math.max(bounds(e).rx,bounds(e).ry),visited=
  for(let i=0;i<limit;i++){let choices=[];for(let d=0;d<4;d++){let [dx,dy]=dirs[d],nx=x+dx*T,ny=y+dy*T,id=navId(nx,ny);if(visited.has(id)||terrainFor(nx,ny,r,false)!==0||!passable(nx,ny,e,r)||Math.hypot(nx-base.x,ny-base.y)<145)continue;choices.push({id,x:nx,y:ny,score:Math.random()+(d===0?.35:d%2?.25:-.3)})}if(!choices.length)break;choices.sort((a,b)=>b.score-a.score);let next=choices[0];visited.add(next.id);path.push(next.id);x=next.x;y=next.y;}
  return path.length>=2?path:[];
 }
-function faceAndFire(e,dir){e.dir=dir;if(e.cd<=0)shoot(e);}
+// Body and cannon always turn together. An enemy cannot rotate or drive away
+// until its shot is visibly out of the muzzle.
+function queueEnemyAim(e,dir,target=null){
+  if(e.cd>0||e.fireHold>0||e.aimDir!=null||dir<0||dir>3)return false;
+  e.dir=dir;e.move=0;e.aimDir=dir;e.aimTime=target?.id!=null ? .17+Math.random()*.19 : .13;e.aimPlayerId=target?.id??null;
+  return true;
+}
+function faceAndFire(e,dir){
+  if(e.fireHold>0||e.aimDir!=null)return;
+  if(e.dir!==dir&&e.cd<=0){queueEnemyAim(e,dir);return}
+  e.dir=dir;if(e.cd<=0)shoot(e);
+}
+function serviceEnemyFire(e,dt){
+  if(e.fireHold>0){e.dir=e.fireDir;e.move=0;e.fireHold=Math.max(0,e.fireHold-dt);return true;}
+  if(e.aimDir==null)return false;
+  e.dir=e.aimDir;e.move=0;e.aimTime-=dt;
+  if(e.aimTime>0)return true;
+  const targetId=e.aimPlayerId,aim=e.aimDir;e.aimDir=null;e.aimPlayerId=null;e.aimTime=0;
+  if(targetId!=null){
+    const target=players.find(p=>p.id===targetId&&!p.dead&&!p.respawn);
+    // Do not track a moving player by swinging the barrel on the firing frame.
+    if(!target||attackDir(e.x,e.y,target,11)!==aim||!rayClear(e.x,e.y,aim,dist(e,target)-12))return true;
+  }
+  shoot(e);return true;
+}
 function enemyTarget(e,dir){
   let nearest=null,bestDist=Infinity;
   for(const p of players){
     if(p.dead||p.respawn)continue;
     const distance=dist(p,e),aim=attackDir(e.x,e.y,p,11),special=e.kind==='hunter'||e.kind==='gunner';
-    if(aim<0||distance>(special?270:220)||(aim!==dir&&!special&&distance>128)||!rayClear(e.x,e.y,aim,distance-12))continue;
-    const priority=distance+(p.shield>0?65:0);
+    if(aim<0||distance>(special?270:220)||(aim!==dir&&!special&&distance>170)||!rayClear(e.x,e.y,aim,distance-12))continue;
+    const priority=distance+(p.shield>0?65:0)+Math.random()*45;
     if(priority<bestDist){bestDist=priority;nearest={p,aim,distance}}
   }
   return nearest;
 }
+// Player targeting has a per-tank decision clock, randomized hesitation and willingness.
+function maybePlayerShot(e,dir){
+  if(e.cd>0||e.fireHold>0||e.aimDir!=null)return false;
+  if(elapsed<(e.nextPlayerDecision??0))return false;
+  e.nextPlayerDecision=elapsed+.38+Math.random()*.88;
+  const target=enemyTarget(e,dir);
+  if(!target)return false;
+  const specialist=e.kind==='hunter'||e.kind==='gunner';
+  const chance=Math.min(.86,(specialist?.66:.43)+(target.distance<95?.18:0)+(target.aim===dir?.10:0));
+  if(Math.random()>=chance)return false;
+  return queueEnemyAim(e,target.aim,target.p);
+}
 function enemyAI(e,dt){
   if(e.dead)return;if(e.spawn>0){e.spawn-=dt;return;}
   e.cd=Math.max(0,e.cd-dt);e.recoil=Math.max(0,(e.recoil||0)-dt);if(freeze>0){e.move=0;return;}
+  if(serviceEnemyFire(e,dt))return;
   e.navBlocked??=0;e.navPath??=[];initEnemyRoute(e);let speed=(({scout:103,heavy:48,raider:76,hunter:91,gunner:62,breacher:56})[e.kind]||63)+Math.min(stage,14)*2;speed*=enemyPace(stage);
   // Plan only at intersections; retain course through a corridor instead of oscillating.
   const atNode=Math.abs(e.x-Math.round(e.x/T)*T)<.01&&Math.abs(e.y-Math.round(e.y/T)*T)<.01;
@@ -359,7 +396,7 @@ function enemyAI(e,dt){
     if(e.navWanderUntil&&(elapsed>=e.navWanderUntil||!e.navPath.length)){e.navWanderUntil=0;e.navPath=[];e.navReplan=0;}
     if(e.navWanderEligible&&!e.navWanderUsed&&elapsed>=e.navWanderAt&&dist(e,base)>170){let detour=wanderPath(e,here);e.navWanderUsed=true;if(detour.length){e.navPath=detour;e.navWanderUntil=elapsed+2.15;e.navSeed=(Math.random()*0xffffffff)>>>0;e.navSide=(e.navSide+1+Math.floor(Math.random()*2))%3;}}
     let attack=canAttackCore(e);
-    if(attack>=0){e.navPath=[];e.move=0;e.navBlocked=0;faceAndFire(e,attack);return;}
+    if(attack>=0){e.navPath=[];e.move=0;e.navBlocked=0;if(!maybePlayerShot(e,e.dir))faceAndFire(e,attack);return;}
     if(!e.navWanderUntil&&(!e.navPath.length||elapsed>(e.navReplan||0))){
       e.navPath=pathToCore(e,here);e.navReplan=elapsed+1.9+(e.navSeed%7)*.15;
       if(!e.navPath.length){e.move=0;let d=attackDir(e.x,e.y,base,24);if(d>=0)faceAndFire(e,d);return;}
@@ -376,14 +413,13 @@ function enemyAI(e,dt){
     e.x=nx;e.y=ny;e.move=1;e.walk+=step;e.navBlocked=0;
     if(Math.abs(e.x-tx)<.02&&Math.abs(e.y-ty)<.02){e.x=tx;e.y=ty;e.navFrom=next;e.navPath.shift();}
     // Shoot visible players without abandoning the route to the command core.
-    if(e.cd<=0){const target=enemyTarget(e,dir);if(target&&(target.distance<140||e.kind==='hunter'||e.kind==='gunner')){faceAndFire(e,target.aim);return}if(!e.navWanderUntil){const nextBlocks=e.navPath.slice(0,3).some(id=>{let xx=navX(id),yy=navY(id),dd=attackDir(e.x,e.y,{x:xx,y:yy},3);return dd===dir&&Math.hypot(xx-e.x,yy-e.y)<=70&&terrainFor(xx,yy,r,e.kind==='breacher')>0});if(nextBlocks){shoot(e);return}}let coreDir=attackDir(e.x,e.y,base,20);if(target?.aim===dir||(coreDir===dir&&dist(e,base)<Math.min(400,200+stage*25)&&rayClear(e.x,e.y,dir,dist(e,base)-24,true,e.kind==='breacher')))shoot(e);}
+    if(e.cd<=0){if(maybePlayerShot(e,dir))return;if(!e.navWanderUntil){const nextBlocks=e.navPath.slice(0,3).some(id=>{let xx=navX(id),yy=navY(id),dd=attackDir(e.x,e.y,{x:xx,y:yy},3);return dd===dir&&Math.hypot(xx-e.x,yy-e.y)<=70&&terrainFor(xx,yy,r,e.kind==='breacher')>0});if(nextBlocks){shoot(e);return}}let coreDir=attackDir(e.x,e.y,base,20);if(coreDir===dir&&dist(e,base)<Math.min(400,200+stage*25)&&rayClear(e.x,e.y,dir,dist(e,base)-24,true,e.kind==='breacher'))shoot(e);}
     return;
   }
-  e.move=0;const blockage=terrainFor(nx,ny,r,e.kind==='breacher');
+  e.move=0;if(maybePlayerShot(e,dir))return;const blockage=terrainFor(nx,ny,r,e.kind==='breacher');
   if(blockage>0){ // Hold aim and clear destructible walls instead of giving up the route.
     e.navBlocked=0;e.navReplan=elapsed+2.2;e.navWanderUntil=0;faceAndFire(e,dir);return;
   }
-  if(e.cd<=0){const target=enemyTarget(e,dir);if(target)faceAndFire(e,target.aim)}
   e.navBlocked+=dt;
   if(e.navBlocked>.65){ // A tank, newly reinforced wall, or other blockage: back out and pick another route.
     e.navAvoid=next;e.navAvoidUntil=elapsed+3.5;e.navReplan=0;e.navBlocked=0;e.navWanderUntil=0;

@@ -67,3 +67,13 @@ $('recordRuleset').onchange=()=>loadRecords();$('recordMode').onchange=()=>loadR
 $('changeNickname').onclick=()=>{if(network||state==='playing'||state==='paused'){$('recordStatus').textContent='Return to the main menu to change your nickname.';return}requireNickname(()=>loadRecords(true),true)};
 syncRecordsToGame();
 setInterval(()=>{if(!document.hidden)loadRecords(true)},15000);
+
+// Keep the desktop sidebar height tied to the actual rendered battlefield card.
+function syncSidebarHeight(){
+  const game=$('gameWindow'),sidebar=$('gameSidebar');
+  if(typeof game?.getBoundingClientRect!=='function'||!sidebar?.style)return;
+  sidebar.style.setProperty('--game-window-height',game.getBoundingClientRect().height+'px');
+}
+syncSidebarHeight();
+if(typeof ResizeObserver==='function'){const game=$('gameWindow');if(game){const observer=new ResizeObserver(syncSidebarHeight);observer.observe(game)}}
+if(typeof window!=='undefined')window.addEventListener('resize',syncSidebarHeight);

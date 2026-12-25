@@ -32,3 +32,7 @@ First-time players choose a public nickname. Clear times count active gameplay, 
 The right-hand leaderboard stays visible during play, tracks sector and mode transitions, supports browsing other sectors, and refreshes after a clear or every 15 seconds.
 
 Rebalanced waves start at 11 enemies (15 in co-op), grow by three per sector, and deploy up to four at once (six in co-op). Enemy movement and firing accelerate, close-range tanks take opportunities to shoot at players, and supply drops/automatic lives are less frequent. Previous clear times remain available via the leaderboard’s Wave balance selector; new times use a separate record namespace for fair comparison.
+
+Enemies now turn toward a player before taking a shot, hold their facing during recoil, and use independent randomized aiming intervals. Their ordinary wall-breaching and core-directed routes remain intact; co-op guests render aiming and firing tanks at the authoritative position.
+
+The tactical brief was removed. Compact panels and a responsive height observer keep the desktop sidebar the same height as the game window, with leaderboard scrolling as needed.
