@@ -28,3 +28,5 @@ The original arcade sound bank is synthesized from quantized pulse waves and clo
 Sector opening audio now plays at every stage, with an original two-voice arcade fanfare. Movement uses a rotation-stable rounded terrain footprint, direct turns, and corner assistance only when blocked. Speed starts at 104 field units per second and can be improved independently of weapons to 120, 136 and 152; upgrades carry across sectors and lose one level on destruction.
 
 First-time players choose a public nickname. Clear times count active gameplay, freeze at completion, and are submitted to shared D1 leaderboards grouped by sector and solo/co-op mode. Each name/team keeps its best time; co-op submissions require host room credentials. These are community-reported browser times, not server-verified competitive records. Apply both SQL migrations when self-hosting.
+
+The right-hand leaderboard stays visible during play, tracks sector and mode transitions, supports browsing other sectors, and refreshes after a clear or every 15 seconds.

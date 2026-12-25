@@ -105,3 +105,19 @@ assert.equal(run('clearTime'),24142);assert.equal(run('formatClearTime(clearTime
 run('setStage(2,true)');assert.equal(run('clearTime'),null);assert.equal(run('elapsed'),0);assert.equal(run('stageCues.filter(t=>t==="start").length'),2);
 assert(run('chipStageWave().length>CHIP_RATE&&chipStageWave().every(Number.isFinite)'));
 console.log('Mobility upgrades, direct turns, wall stops, corner assistance, sector timing, and original stage cue passed.');
+// The inline leaderboard follows gameplay, allows other sectors to be browsed,
+// and refreshes from the same API without opening a dialog or pausing play.
+const markup=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+assert(markup.includes('<section id="recordPanel"')&&markup.indexOf('id="recordPanel"')>markup.indexOf('<aside>')&&markup.indexOf('id="recordPanel"')<markup.indexOf('</aside>'));
+assert(!markup.includes('id="recordDialog"'));
+const recordNodes={},calls=[];
+function recordNode(id){return recordNodes[id]??={id,value:'',textContent:'',children:[],classList:{add(){}},addEventListener(){},replaceChildren(){this.children=[]},appendChild(n){this.children.push(n)},focus(){},scrollIntoView(){}}}
+const ui={location:{hostname:'example.invalid'},localStorage:{getItem(){return 'Test Tank'},setItem(){}},$:recordNode,network:null,mode:1,stage:1,state:'playing',clearTime:null,document:{hidden:false,createElement:()=>recordNode(Math.random())},formatClearTime:n=>String(n),updateHUD(){},setTimeout(fn){fn()},setInterval(){},fetch:async(url,opts)=>{const body=JSON.parse(opts.body);calls.push({url,body});return {ok:true,json:async()=>url.endsWith('submit')?{personalBest:true}:{records:[{display_name:'Test Tank',clear_ms:32200,score:1050}]}}}};
+vm.createContext(ui);vm.runInContext(await readFile(new URL('../public/records.js',import.meta.url),'utf8'),ui);
+await new Promise(r=>setImmediate(r));
+assert.equal(recordNodes.recordMode.value,'solo');assert.equal(recordNodes.recordSector.value,1);assert.equal(recordNodes.recordRows.children.length,1);
+recordNodes.recordSector.value=3;await recordNodes.recordSector.onchange();vm.runInContext('syncRecordsToGame()',ui);assert.equal(recordNodes.recordSector.value,3);
+vm.runInContext('stage=2;network={role:"host"};mode=2;syncRecordsToGame()',ui);await new Promise(r=>setImmediate(r));assert.equal(recordNodes.recordMode.value,'coop');assert.equal(recordNodes.recordSector.value,2);
+vm.runInContext('mode=1;network=null;stage=1;syncRecordsToGame()',ui);await new Promise(r=>setImmediate(r));await vm.runInContext('submitClear(1,32200,1050)',ui);await new Promise(r=>setImmediate(r));
+assert(calls.some(c=>c.url.endsWith('submit')&&c.body.clearMs===32200));assert.equal(recordNodes.recordStatus.textContent,'New best time saved!');assert.equal(ui.state,'playing');
+console.log('Inline sidebar leaderboard rendering, auto-selection, manual filters and post-clear refresh passed.');

@@ -7,3 +7,27 @@
 .biome{font:600 10px/1.1 monospace;color:#a6b69b;letter-spacing:1px}.health i{width:13px}.pilot-line b[data-tier="2"]{color:#e5c986}.pilot-line b[data-tier="3"]{color:#f4cb69}.pilot-line b[data-tier="4"]{color:#ffe7a2;text-shadow:0 0 7px #ffcf84}.p2 .pilot-line b[data-tier="2"],.p2 .pilot-line b[data-tier="3"],.p2 .pilot-line b[data-tier="4"]{color:#9fe0e7}@media(max-width:480px){.health i{width:8px;gap:2px}.biome{font-size:8px;letter-spacing:.3px}}
 
 .sector-time{font:800 13px monospace!important;letter-spacing:1px;color:#e5ca80!important;margin-top:3px}.pilot-line{gap:9px;flex-wrap:wrap}.pilot-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:125px}.speed{color:#a7e7fa}.arcade-dialog{background:#1b271e;color:#e1e7d8;border:1px solid #637956;border-radius:10px;padding:22px;width:min(490px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-shadow:0 12px 70px #000a}.arcade-dialog::backdrop{background:#080d0bd9}.arcade-dialog h2{margin:0 0 12px;color:#e5c986;font-size:23px}.arcade-dialog p{color:#b4c0ad;font-size:14px;line-height:1.4}.arcade-dialog label{display:block;color:#a9b69f;font-size:13px;font-weight:700}.arcade-dialog input,.arcade-dialog select{display:block;width:100%;margin-top:5px;border:1px solid #52664e;border-radius:5px;background:#111b14;color:#e6eadc;font:inherit;padding:10px}.record-head,.dialog-actions{display:flex;justify-content:space-between;align-items:center;gap:12px}.arcade-dialog button{background:#324332;border:1px solid #60754d;color:#e2e8d2;border-radius:5px;padding:9px 13px;font-weight:700;cursor:pointer}.dialog-actions{margin-top:16px;flex-wrap:wrap}.dialog-actions button:last-child{background:#bd9c5e;color:#151c13;border-color:#e1bd73}.record-filters{display:grid;grid-template-columns:2fr 1fr;gap:12px}.record-status{min-height:20px}.record-scroll{max-height:44vh;overflow:auto}.record-scroll table{border-collapse:collapse;width:100%;font-size:13px}.record-scroll th,.record-scroll td{padding:9px 5px;text-align:left;border-bottom:1px solid #3b4c37;overflow-wrap:anywhere}.record-scroll th{color:#a6b69b}.record-scroll td:nth-child(3){font-family:monospace;color:#f2d18a;white-space:nowrap}.record-scroll td:last-child,.record-scroll th:last-child{text-align:right}.record-scroll td:last-child{font-family:monospace}.record-scroll th{position:sticky;top:0;background:#1b271e}
+
+/* Always-visible compact leaderboard, aligned with the battlefield sidebar. */
+.records-panel{min-width:0;scroll-margin-top:16px}
+.record-panel-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #344035;margin-bottom:12px;padding-bottom:8px;gap:8px}
+.record-panel-head .panel-title{margin:0;padding:0;border:0}
+.record-refresh{font-size:18px;line-height:1;background:#243126;border:1px solid #42523e;border-radius:4px;padding:4px 7px;color:#b8c5a6}
+.records-panel .record-filters{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:8px}
+.records-panel label{display:block;color:#a6b69b;font-size:12px;font-weight:700;min-width:0}
+.records-panel select,.records-panel input{display:block;width:100%;min-width:0;border:1px solid #45563f;background:#111b14;color:#e3e8d7;padding:7px 5px;border-radius:4px;font:12px system-ui;margin-top:4px}
+.records-panel .record-status{font-size:12px;line-height:1.35;color:#adc09e;margin:10px 0 6px;min-height:0;overflow-wrap:anywhere}
+.records-panel .record-scroll{max-height:270px;overflow:auto;scrollbar-width:thin}
+.records-panel table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
+.records-panel .rank-col{width:23px}.records-panel .time-col{width:65px}.records-panel .score-col{width:48px}
+.records-panel .record-scroll th,.records-panel .record-scroll td{padding:7px 3px;text-align:left;overflow-wrap:anywhere;font-size:11px}
+.records-panel .record-scroll th{color:#92a38b;background:#171e1a}
+.records-panel .record-scroll td:nth-child(3){font-family:monospace;font-variant-numeric:tabular-nums;white-space:nowrap;color:#f2d18a}
+.records-panel .record-scroll td:nth-child(4),.records-panel .record-scroll th:nth-child(4){text-align:right;font-size:10px}
+.records-panel tr:first-child td:first-child{color:#efc56f;font-weight:800}
+.records-panel tr.own-record{background:#30412d}
+.record-panel-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:11px;font-size:11px;color:#8ca080}
+.record-panel-footer button{font-size:11px;color:#c5d3b9;background:#243126;border:1px solid #42523e;border-radius:4px;padding:5px 7px}
+@media(min-width:781px){.records-panel{order:0}}
+@media(max-width:780px){.records-panel{grid-row:span 2}.records-panel .record-scroll{max-height:250px}}
+@media(max-width:480px){.records-panel{grid-row:auto}}
