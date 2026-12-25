@@ -24,3 +24,7 @@ Enemy spawn locations are unmarked and randomized along the northern edge. Enemi
 Held direction keys use last-pressed priority, automatically falling back when released. Steering aligns to tile seams when safe, with a rotation-independent terrain collision footprint and consistent front-layer wall damage. Every collected supply produces an original retro sound on both online clients.
 
 The original arcade sound bank is synthesized from quantized pulse waves and clocked noise, including distinct brick and metal hits, pickups, explosions, ricochets and a quiet motor loop. Recent numbered sound cues are synchronized to co-op guests independently of the host’s mute setting.
+
+Sector opening audio now plays at every stage, with an original two-voice arcade fanfare. Movement uses a rotation-stable rounded terrain footprint, direct turns, and corner assistance only when blocked. Speed starts at 104 field units per second and can be improved independently of weapons to 120, 136 and 152; upgrades carry across sectors and lose one level on destruction.
+
+First-time players choose a public nickname. Clear times count active gameplay, freeze at completion, and are submitted to shared D1 leaderboards grouped by sector and solo/co-op mode. Each name/team keeps its best time; co-op submissions require host room credentials. These are community-reported browser times, not server-verified competitive records. Apply both SQL migrations when self-hosting.

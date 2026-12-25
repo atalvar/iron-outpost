@@ -43,7 +43,7 @@ key('keyup','ArrowLeft');assert.equal(run('readControlInput().dir'),2);key('keyu
 run('start(1);grid=Array.from({length:R},()=>Array(C).fill(0));enemies=[];pbox=players[0];pbox.x=128;pbox.y=180;pbox.dir=0;grid[8][7]=grid[8][8]=1;for(let i=0;i<60;i++)moveTank(pbox,0,138,.016)');
 assert(Math.abs(run('pbox.y')-157)<.02);assert.equal(run('pbox.x'),128);assert(run('passable(pbox.x,pbox.y,pbox,undefined,1)'));
 run('for(let i=0;i<20;i++)moveTank(pbox,1,138,.016)');assert(run('pbox.x>160&&pbox.dir===1'));
-run('grid=Array.from({length:R},()=>Array(C).fill(0));pbox.x=123;pbox.y=192;pbox.dir=1;for(let i=0;i<20;i++)moveTank(pbox,0,138,.016)');assert.equal(run('pbox.x'),128);assert(run('pbox.y<172'));
+run('grid=Array.from({length:R},()=>Array(C).fill(0));pbox.x=123;pbox.y=192;pbox.dir=1;for(let i=0;i<20;i++)moveTank(pbox,0,138,.016)');assert.equal(run('pbox.x'),123);assert(run('pbox.y<172'));
 // Point-blank fire cannot skip thin walls. Shots affect the first paired layer regardless of direction.
 run('grid=Array.from({length:R},()=>Array(C).fill(0));pbox.x=128;pbox.y=157;pbox.dir=0;pbox.cd=0;grid[8][7]=grid[8][8]=grid[7][7]=grid[7][8]=1;shots=[];shoot(pbox);updateBullet(shots[0],.016)');assert.equal(run('grid[8][7]+grid[8][8]'),0);assert.equal(run('grid[7][7]+grid[7][8]'),2);
 run('grid=Array.from({length:R},()=>Array(C).fill(0));grid[8][7]=grid[8][6]=grid[8][8]=1;pairShot={x:125,y:115,vx:0,vy:360,team:"player",tier:1,life:2};updateBullet(pairShot,.065)');assert.equal(run('grid[8][6]'),1);assert.equal(run('grid[8][7]+grid[8][8]'),0);
@@ -84,3 +84,24 @@ assert(run('frame7.soundEvents.map(e=>e.type).slice(-3).join(",")==="pickup,stee
 run('network={role:"guest"};let guestCues=[];sfx=t=>guestCues.push(t);receiveSnapshot(n7guest,frame7);frame7.seq++;receiveSnapshot(n7guest,frame7);');
 assert.equal(run('guestCues.join(",")'),'pickup,steel,brick');
 console.log('Chip waveform bank, loop continuity, audio graph, mute behavior and deduplicated co-op event delivery passed.');
+// Initial speed is slower, separate mobility upgrades are capped, and survive sector transitions.
+run('network=null;start(1);');assert.equal(run('playerSpeed(players[0])'),104);assert.equal(run('players[0].speedLevel'),0);
+run('collect(players[0],{type:"upgrade",life:1})');assert.equal(run('playerSpeed(players[0])'),104);
+run('collect(players[0],{type:"speed",life:1})');assert.equal(run('playerSpeed(players[0])'),120);
+run('for(let i=0;i<5;i++)collect(players[0],{type:"speed",life:1})');assert.equal(run('playerSpeed(players[0])'),152);
+run('setStage(2,true)');assert.equal(run('playerSpeed(players[0])'),152);
+run('players[0].shield=0;damagePlayer(players[0])');assert.equal(run('playerSpeed(players[0])'),136);
+// Facing changes should never make a valid tank position invalid, and open turns preserve the cross-axis.
+run('start(1);grid=Array.from({length:R},()=>Array(C).fill(0));pbox=players[0];pbox.x=123;pbox.y=192;pbox.dir=1;moveTank(pbox,0,104,.016)');
+assert.equal(run('pbox.x'),123);assert(run('pbox.y<192&&pbox.dir===0'));
+run('grid[8][7]=grid[8][8]=1;pbox.x=128;pbox.y=157;for(let i=0;i<20;i++)moveTank(pbox,0,104,.016)');
+assert(Math.abs(run('pbox.y')-157)<.02);assert.equal(run('pbox.x'),128);
+// A tiny offset at a narrow passage can be corrected automatically.
+run('grid=Array.from({length:R},()=>Array(C).fill(0));for(let y=5;y<10;y++){grid[y][6]=2;grid[y][9]=2}pbox.x=123;pbox.y=174;pbox.dir=0;for(let i=0;i<40;i++)moveTank(pbox,0,104,.016)');
+assert(run('pbox.y<135&&pbox.x>=125&&pbox.x<=131'));
+// Stage timer freezes after a clear, pause excludes gameplay time, and each sector plays its opening cue.
+run('network=null;let stageCues=[];sfx=t=>stageCues.push(t);start(1);elapsed=24.126;pending=0;enemies=[];update(.016);');
+assert.equal(run('clearTime'),24142);assert.equal(run('formatClearTime(clearTime)'),'00:24.14');run('update(.5)');assert.equal(run('clearTime'),24142);
+run('setStage(2,true)');assert.equal(run('clearTime'),null);assert.equal(run('elapsed'),0);assert.equal(run('stageCues.filter(t=>t==="start").length'),2);
+assert(run('chipStageWave().length>CHIP_RATE&&chipStageWave().every(Number.isFinite)'));
+console.log('Mobility upgrades, direct turns, wall stops, corner assistance, sector timing, and original stage cue passed.');

@@ -10,9 +10,9 @@ const THEMES=[
  {name:'Volcanic quarry',kind:'quarry',floor:['#674034','#382624'],grid:'#d0885422',noise:['#ed9a6326','#130c1238'],brick:['#713a30','#a35e45','#d08760','#402127'],steel:['#665655','#a18a77','#dbb998','#362c2f'],water:['#7d2c22','#e97229','#ffd16b'],ice:['#887e90','#ad9bad','#e8cad4'],foliage:['#4b4534','#736347','#9e8d55','#d1b975']},
  {name:'Alpine forest',kind:'forest',floor:['#355d3e','#1a3630'],grid:'#152b1d32',noise:['#9bb96d25','#08161128'],brick:['#656f54','#8a9270','#b6bb92','#414838'],steel:['#53776e','#88aaa2','#b4cfc5','#2a504a'],water:['#15455a','#4ea2be','#a2d8d1'],ice:['#7daeb0','#a4d5d1','#e4f6df'],foliage:['#153d2a','#2e6a3d','#508a41','#91bb6a']}
 ];
-let theme=THEMES[0],themeIndex=0,spawnedCount=0,upgradeDrops=0;
-const keys=new Set(), pickups=['upgrade','shield','blast','freeze','life','fortify'],icons={upgrade:'⬆',shield:'◈',blast:'✷',freeze:'ϟ',life:'✚',fortify:'▦'},colors={upgrade:'#f6c465',shield:'#83c8ff',blast:'#ff8a65',freeze:'#8de1dd',life:'#acd87d',fortify:'#f4ad70'};
-let mode=1,state='menu',stage=1,grid,players=[],enemies=[],shots=[],items=[],particles=[],pending=0,base,spawnTimer=0,freeze=0,fortify=0,elapsed=0,transition=0,flash=0,clock=0,shake=0,last=0,seed=1,gamepads=[],best=0,soundOn=true,audioCtx=null,lastHud=0,bannerTimer=0,network=null,entitySerial=0;
+let theme=THEMES[0],themeIndex=0,spawnedCount=0,upgradeDrops=0,speedDrops=0;
+const keys=new Set(), pickups=['upgrade','speed','shield','blast','freeze','life','fortify'],icons={upgrade:'⬆',speed:'»',shield:'◈',blast:'✷',freeze:'ϟ',life:'✚',fortify:'▦'},colors={upgrade:'#f6c465',speed:'#a7e7fa',shield:'#83c8ff',blast:'#ff8a65',freeze:'#8de1dd',life:'#acd87d',fortify:'#f4ad70'};
+let mode=1,state='menu',stage=1,grid,players=[],enemies=[],shots=[],items=[],particles=[],pending=0,base,spawnTimer=0,freeze=0,fortify=0,elapsed=0,transition=0,flash=0,clock=0,shake=0,last=0,seed=1,gamepads=[],best=0,soundOn=true,audioCtx=null,lastHud=0,bannerTimer=0,network=null,entitySerial=0,clearTime=null;
 try{best=Number(localStorage.getItem('iron-outpost-best')||0);soundOn=localStorage.getItem('iron-outpost-muted')!=='1'}catch(e){}
 const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),pad=n=>String(n).padStart(6,'0');
@@ -26,7 +26,7 @@ function buildPerimeter(reinforced=false){
   for(const [x,y] of perimeter){
     if(reinforced){
       // Do not create a wall on top of a tank that entered through a breach.
-      if([...players,...enemies].some(t=>!t.dead&&!t.respawn&&Math.abs(t.x-(x*T+T/2))<20&&Math.abs(t.y-(y*T+T/2))<20))continue;
+      if([...players,...enemies].some(t=>!t.dead&&!t.respawn&&Math.abs(t.x-(x*T+T/2))<moveRadius(t)+8&&Math.abs(t.y-(y*T+T/2))<moveRadius(t)+8))continue;
     }
     grid[y][x]=reinforced?2:1;
   }
@@ -81,9 +81,9 @@ block(5,33,7,3,1);block(39,33,7,3,1);if(index===1||index===5)block(13,32,3,3,5);
 block(3,29,8,2,1);block(13,29,5,2,1);block(34,29,6,2,1);block(42,29,7,2,1);
 buildPerimeter();base={x:416,y:H-24,hp:8,max:8,hitCooldown:0};setEnvironment(level);
 }
-function newPlayer(i,old){return {id:i,x:i===1?310:522,y:H-34,dir:0,team:'player',color:i===1?'#e1bd64':'#77c3d6',hp:1,lives:old?old.lives:4,tier:old?old.tier:1,score:old?old.score:0,cd:0,shield:4,upgradeFx:0,dead:old?old.lives<=0:false,respawn:0,move:0,walk:0}}
-function setStage(n,carry=false){stage=n;let old=players;makeMap(n);players=Array.from({length:mode},(_,i)=>newPlayer(i+1,carry?old[i]:null));if(carry&&players.every(p=>p.dead)){players[0].lives=1;players[0].dead=false;}enemies=[];shots=[];items=[];particles=[];pending=Math.min(8+(stage-1)*2,26)+(mode===2?2:0);spawnedCount=0;upgradeDrops=0;spawnTimer=3.0;freeze=0;fortify=0;transition=0;elapsed=0;flash=0;shake=0;updateHUD(true);showBanner(`SECTOR ${String(stage).padStart(2,'0')} · ${names[(stage-1)%names.length]}`,2.2)}
-function start(m){mode=m===2&&network?.role==='host'?2:1;state='playing';keys.clear();soundEvents=[];setStage(1);$('overlay').classList.add('hidden');$('pause').disabled=false;$('restart').disabled=false;$('pause').innerHTML='Ⅱ <span>Pause</span>';audioInit();sfx('start');}
+function newPlayer(i,old){return {id:i,x:i===1?310:522,y:H-34,dir:0,team:'player',color:i===1?'#e1bd64':'#77c3d6',hp:1,lives:old?old.lives:4,tier:old?old.tier:1,speedLevel:old?.speedLevel||0,score:old?old.score:0,cd:0,shield:4,upgradeFx:0,dead:old?old.lives<=0:false,respawn:0,move:0,walk:0}}
+function setStage(n,carry=false){stage=n;let old=players;makeMap(n);players=Array.from({length:mode},(_,i)=>newPlayer(i+1,carry?old[i]:null));if(carry&&players.every(p=>p.dead)){players[0].lives=1;players[0].dead=false;}enemies=[];shots=[];items=[];particles=[];pending=Math.min(8+(stage-1)*2,26)+(mode===2?2:0);spawnedCount=0;upgradeDrops=0;speedDrops=0;spawnTimer=3.0;freeze=0;fortify=0;transition=0;elapsed=0;clearTime=null;flash=0;shake=0;updateHUD(true);showBanner(`SECTOR ${String(stage).padStart(2,'0')} · ${names[(stage-1)%names.length]}`,2.2);sfx('start')}
+function start(m){mode=m===2&&network?.role==='host'?2:1;state='playing';keys.clear();soundEvents=[];audioInit();setStage(1);$('overlay').classList.add('hidden');$('pause').disabled=false;$('restart').disabled=false;$('pause').innerHTML='Ⅱ <span>Pause</span>';}
 // Original low-resolution arcade synthesis. No recordings or game audio are imported.
 // Each effect uses clocked pulse waves and a deterministic shift-register noise channel.
 const CHIP_RATE=22050;
@@ -100,12 +100,12 @@ const CHIP_EFFECTS={
   supply:[[.06,480,810,0,0,.49,0,.25],[.065,1010,690,0,0,.29,0,.125]],
   shield:[[.055,1320,455,4400,2000,.63,.24,.125],[.09,780,360,0,0,.29,0,.25]],
   deflect:[[.035,1500,820,3200,2400,.54,.27,.25],[.065,610,290,0,0,.25,0,.125]],
-  start:[[.14,155,720,1900,3000,.55,.13,.25],[.09,930,390,0,0,.45,0,.125]],
+  start:[[.13,440,440,0,0,.72,0,.25],[.08,0,0,0,0,0,0,.5],[.13,523.25,523.25,0,0,.66,0,.25],[.25,698.46,698.46,0,0,.72,0,.25],[.1,659.25,659.25,0,0,.58,0,.25],[.09,0,0,0,0,0,0,.5],[.13,493.88,493.88,0,0,.68,0,.25],[.36,880,880,0,0,.72,0,.25]],
   respawn:[[.095,240,640,1500,3000,.45,.28,.25],[.055,740,980,0,0,.32,0,.125]],
   clear:[[.09,690,1180,0,0,.55,0,.25],[.11,1180,1740,0,0,.44,0,.125]],
   fail:[[.13,310,130,500,300,.48,.20,.25],[.22,105,42,270,120,.35,.15,.5]]
 };
-const CHIP_GAINS={shoot:.24,enemyShoot:.12,brick:.19,steel:.19,hit:.17,boom:.30,coreBoom:.36,pickup:.26,supply:.13,shield:.17,deflect:.14,start:.22,respawn:.17,clear:.23,fail:.24};
+const CHIP_GAINS={shoot:.24,enemyShoot:.12,brick:.19,steel:.19,hit:.17,boom:.30,coreBoom:.36,pickup:.26,supply:.13,shield:.17,deflect:.14,start:.34,respawn:.17,clear:.23,fail:.24};
 let chipBus=null,chipEngine=null,chipEngineGain=null,chipBuffers=new Map(),chipLast=new Map(),soundSerial=0,soundEvents=[];
 function chipWave(segments){
   const count=segments.reduce((n,s)=>n+Math.round(s[0]*CHIP_RATE),0),samples=new Float32Array(count);
@@ -126,6 +126,7 @@ function chipWave(segments){
   }
   return samples;
 }
+function chipStageWave(){const lead=chipWave(CHIP_EFFECTS.start),bass=chipWave([[.21,220,220,0,0,.48,0,.5],[.13,261.63,261.63,0,0,.42,0,.5],[.35,174.61,174.61,0,0,.47,0,.5],[.09,0,0,0,0,0,0,.5],[.13,246.94,246.94,0,0,.44,0,.5],[.36,220,220,0,0,.49,0,.5]]);return lead.map((v,i)=>v*.8+(bass[i]||0)*.35)}
 function chipMotorWave(){
   const samples=new Float32Array(Math.round(.4*CHIP_RATE));
   let reg=0x3e51,jitter=0,lp=0;
@@ -144,7 +145,7 @@ function audioInit(){if(!soundOn)return;try{
   if(!chipBus){
     chipBus=audioCtx.createGain();chipBus.gain.value=.78;
     const limiter=audioCtx.createDynamicsCompressor();limiter.threshold.value=-12;limiter.knee.value=14;limiter.ratio.value=5;limiter.attack.value=.003;limiter.release.value=.095;chipBus.connect(limiter);limiter.connect(audioCtx.destination);
-    for(const [type,segments] of Object.entries(CHIP_EFFECTS))chipBuffers.set(type,makeChipBuffer(chipWave(segments)));
+    for(const [type,segments] of Object.entries(CHIP_EFFECTS))chipBuffers.set(type,makeChipBuffer(type==='start'?chipStageWave():chipWave(segments)));
     chipEngine=audioCtx.createBufferSource();chipEngine.buffer=makeChipBuffer(chipMotorWave());chipEngine.loop=true;chipEngineGain=audioCtx.createGain();chipEngineGain.gain.value=0;chipEngine.connect(chipEngineGain);chipEngineGain.connect(chipBus);chipEngine.start();
   }
   audioCtx.resume().catch(()=>{});
@@ -170,12 +171,13 @@ function tickAudio(){
     const moving=active&&local.move>0;
     chipBus.gain.setTargetAtTime(soundOn?.78:0,time,.018);
     chipEngineGain.gain.setTargetAtTime(active?(moving?.075:.032):0,time,.04);
-    chipEngine.playbackRate.setTargetAtTime(moving?1.38+(local.tier-1)*.06:.84,time,.055);
+    chipEngine.playbackRate.setTargetAtTime(moving?1.28+(local.speedLevel||0)*.12:.84,time,.055);
   }catch{}
 }
 function soundLabel(){$('sound').innerHTML=(soundOn?'♪':'♩')+' <span>Sound '+(soundOn?'on':'off')+'</span>'}soundLabel();
 function showBanner(s,d=1.5){$('banner').textContent=s;$('banner').classList.remove('hidden');bannerTimer=d}
-function updateHUD(force=false){if(!force&&clock-lastHud<.10)return;lastHud=clock;$('p2panel').classList.toggle('hidden',mode!==2&&!network);$('sector').textContent=String(stage).padStart(2,'0')+' / '+names[(stage-1)%names.length];$('biome').textContent=theme.name.toUpperCase();$('hostiles').textContent=String(state==='menu'?0:enemies.filter(e=>!e.dead).length+pending).padStart(2,'0');$('best').textContent=pad(best);$('health').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('off',i>=base.hp));for(let i=1;i<=2;i++){let p=players[i-1];$("p"+i+"lives").textContent=p?p.lives:'—';$("p"+i+"tier").textContent=p?tiers[p.tier-1]:'—';$("p"+i+"tier").dataset&&( $("p"+i+"tier").dataset.tier=p?.tier||0 );$("p"+i+"score").textContent=pad(p?.score||0);$("p"+i+"state").textContent=state==='menu'?(i===1?'READY':'STANDBY'):!p?'STANDBY':p.dead?'ELIMINATED':p.respawn>0?'RESPAWN':p.shield>0?'SHIELDED':'ACTIVE'}$('mission').textContent=state==='menu'?'SELECT A GAME MODE':state==='paused'?'MISSION PAUSED':state==='over'?'MISSION FAILED':transition>0?'SECTOR SECURED':freeze>0?'EMP ACTIVE':fortify>0?'CORE FORTIFIED':base.hitCooldown>0?'CORE UNDER FIRE':'DEFEND THE COMMAND CORE'}
+function formatClearTime(ms){const centis=Math.max(0,Math.floor(ms/10));return String(Math.floor(centis/6000)).padStart(2,'0')+':'+String(Math.floor(centis/100)%60).padStart(2,'0')+'.'+String(centis%100).padStart(2,'0')}
+function updateHUD(force=false){if(!force&&clock-lastHud<.10)return;lastHud=clock;$('p2panel').classList.toggle('hidden',mode!==2&&!network);$('sector').textContent=String(stage).padStart(2,'0')+' / '+names[(stage-1)%names.length];$('biome').textContent=theme.name.toUpperCase();$('sectorTime').textContent=formatClearTime(state==='menu'?0:clearTime??Math.round(elapsed*1000));$('hostiles').textContent=String(state==='menu'?0:enemies.filter(e=>!e.dead).length+pending).padStart(2,'0');$('best').textContent=pad(best);$('health').querySelectorAll('i').forEach((el,i)=>el.classList.toggle('off',i>=base.hp));for(let i=1;i<=2;i++){let p=players[i-1];$("p"+i+"lives").textContent=p?p.lives:'—';$("p"+i+"tier").textContent=p?tiers[p.tier-1]:'—';$("p"+i+"tier").dataset&&( $("p"+i+"tier").dataset.tier=p?.tier||0 );$("p"+i+"speed").textContent=p?String((p.speedLevel||0)+1)+'/4':'—';$("p"+i+"name").textContent=(typeof displayPilotName==='function'?displayPilotName(i):'')||'PLAYER 0'+i;$("p"+i+"score").textContent=pad(p?.score||0);$("p"+i+"state").textContent=state==='menu'?(i===1?'READY':'STANDBY'):!p?'STANDBY':p.dead?'ELIMINATED':p.respawn>0?'RESPAWN':p.shield>0?'SHIELDED':'ACTIVE'}$('mission').textContent=state==='menu'?'SELECT A GAME MODE':state==='paused'?'MISSION PAUSED':state==='over'?'MISSION FAILED':transition>0?'SECTOR SECURED':freeze>0?'EMP ACTIVE':fortify>0?'CORE FORTIFIED':base.hitCooldown>0?'CORE UNDER FIRE':'DEFEND THE COMMAND CORE'}
 function score(p,n){if(!p)return;p.score+=n;let total=players.reduce((s,p)=>s+p.score,0);if(total>best){best=total;try{localStorage.setItem('iron-outpost-best',String(best))}catch{}}}
 function solidCell(x,y){let v=grid[y]?.[x];return v===1||v===2||v===3}
 function touchingCore(x,y,rad){return Math.abs(x-base.x)<28+rad&&Math.abs(y-base.y)<22+rad}
@@ -183,32 +185,56 @@ function touchingCore(x,y,rad){return Math.abs(x-base.x)<28+rad&&Math.abs(y-base
 // A small movement inset makes the 32px-wide corridors feel fair.
 function bounds(t,dir=t?.dir??0){const wide=['heavy','breacher'].includes(t?.kind)?13.6:['scout','hunter'].includes(t?.kind)?10:11.5,long=['heavy','breacher'].includes(t?.kind)?14.6:['scout','hunter'].includes(t?.kind)?12.5:13;return dir%2?{rx:long,ry:wide}:{rx:wide,ry:long}}
 function hitTank(x,y,t,r=1.5){let {rx,ry}=bounds(t),corner=2;rx+=.5;ry+=.5;let qx=Math.abs(x-t.x)-(rx-corner),qy=Math.abs(y-t.y)-(ry-corner);let d=Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-corner;return d<=r}
-function passable(x,y,who,rad,heading=who?.dir??0){let {rx,ry}=rad!=null?{rx:rad,ry:rad}:bounds(who,heading);let r=Math.max(rx,ry);if(x-r<1||y-r<1||x+r>W-1||y+r>H-1||(Math.abs(x-base.x)<28+r&&Math.abs(y-base.y)<23+r))return false;for(let j=Math.floor((y-r)/T);j<=Math.floor((y+r-.001)/T);j++)for(let i=Math.floor((x-r)/T);i<=Math.floor((x+r-.001)/T);i++)if(solidCell(i,j))return false;for(let o of [...players,...enemies]){if(o===who||o.dead||o.respawn)continue;let b=bounds(o);if(Math.abs(o.x-x)<rx+b.rx&&Math.abs(o.y-y)<ry+b.ry)return false}return true}
+function moveRadius(t){return Math.max(bounds(t).rx,bounds(t).ry)}
+function roundedOverlap(dx,dy,halfX,halfY,corner){
+  dx=Math.abs(dx);dy=Math.abs(dy);
+  if(dx>=halfX||dy>=halfY)return false;
+  return !corner||Math.hypot(Math.max(0,dx-halfX+corner),Math.max(0,dy-halfY+corner))<corner;
+}
+function terrainFits(x,y,r,corner=0){
+  if(x-r<1||y-r<1||x+r>W-1||y+r>H-1||roundedOverlap(x-base.x,y-base.y,28+r,23+r,corner))return false;
+  for(let j=Math.floor((y-r)/T);j<=Math.floor((y+r-.001)/T);j++)for(let i=Math.floor((x-r)/T);i<=Math.floor((x+r-.001)/T);i++)if(solidCell(i,j)&&roundedOverlap(x-(i+.5)*T,y-(j+.5)*T,r+T/2,r+T/2,corner))return false;
+  return true;
+}
+function passable(x,y,who,rad,heading=who?.dir??0){
+  const r=rad??moveRadius(who),corner=rad!=null||who?.team!=='player'?0:4;
+  if(!terrainFits(x,y,r,corner))return false;
+  for(let o of [...players,...enemies]){if(o===who||o.dead||o.respawn)continue;const sum=r+moveRadius(o);if(roundedOverlap(o.x-x,o.y-y,sum,sum,4))return false}
+  return true;
+}
 function onIce(p){return grid[Math.floor(p.y/T)]?.[Math.floor(p.x/T)]===5}
-// Four-way arcade steering: align turns to the nearest tile seam, with no arbitrary sideways shoves.
+function playerSpeed(p){return 104+16*clamp(p.speedLevel||0,0,3)}
+// Move first in the requested direction, use small corner assistance only if obstructed.
+// Unlike forced grid snapping, open-field turns never drift sideways.
 function moveTank(p,dir,speed,dt){
   const old=p.dir,[dx,dy]=dirs[dir],n=speed*dt*(onIce(p)?1.13:1);
-  const fits=(x,y)=>passable(x,y,p,undefined,dir);
-  if(!fits(p.x,p.y)){p.move=0;p.slide=0;return false}
+  const fits=(x,y)=>passable(x,y,p);
   p.dir=dir;
-  let remaining=n,travel=0;
-  if(p.team==='player'){
-    const cross=dx?'y':'x',target=Math.round(p[cross]/T)*T;
-    if(old!==dir)p.align=null;
-    const ax=dx?p.x:target,ay=dx?target:p.y;
-    const blocked=!fits(p.x+dx*n,p.y+dy*n);
-    if((old%2!==dir%2||blocked)&&Math.abs(target-p[cross])>.01&&fits(ax,ay)&&fits(ax+dx*n,ay+dy*n))p.align={dir,target};
-    if(p.align?.dir===dir){
-      let step=clamp(p.align.target-p[cross],-remaining,remaining),x=p.x+(dx?0:step),y=p.y+(dx?step:0);
-      if(fits(x,y)){p.x=x;p.y=y;travel+=Math.abs(step);remaining-=Math.abs(step);}
-      else p.align=null;
-      if(p.align&&Math.abs(p[cross]-p.align.target)<.01)p.align=null;
+  if(old!==dir)p.align=null;
+  let travel=0;
+  function sweep(vx,vy,amount){
+    let moved=0;
+    while(amount>.001){
+      const step=Math.min(amount,1),x=p.x+vx*step,y=p.y+vy*step;
+      if(!fits(x,y)){let lo=0,hi=step;for(let i=0;i<8;i++){let mid=(lo+hi)/2;if(fits(p.x+vx*mid,p.y+vy*mid))lo=mid;else hi=mid}p.x+=vx*lo;p.y+=vy*lo;moved+=lo;break}
+      p.x=x;p.y=y;amount-=step;moved+=step;
     }
+    return moved;
   }
-  // Sweep in small increments and stop flush against walls instead of leaving a variable gap.
-  while(remaining>.001){let step=Math.min(remaining,1),x=p.x+dx*step,y=p.y+dy*step;
-    if(!fits(x,y)){let lo=0,hi=step;for(let i=0;i<8;i++){let mid=(lo+hi)/2;if(fits(p.x+dx*mid,p.y+dy*mid))lo=mid;else hi=mid}p.x+=dx*lo;p.y+=dy*lo;travel+=lo;break}
-    p.x=x;p.y=y;remaining-=step;travel+=step;
+  // If the previous turn established a safe lane, finish it only while needed.
+  travel+=sweep(dx,dy,n);
+  let left=n-travel;
+  if(left>.02&&p.team==='player'){
+    const cross=dx?'y':'x',nearest=Math.round(p[cross]/T)*T;
+    const offsets=[nearest-p[cross],-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-7,7,-8,8].filter(v=>Math.abs(v)>.001&&Math.abs(v)<=8).sort((a,b)=>Math.abs(a)-Math.abs(b));
+    let chosen=0;
+    for(const offset of offsets){
+      let ax=p.x+(dx?0:offset),ay=p.y+(dx?offset:0);
+      if(!fits(ax,ay)||!fits(ax+dx*3,ay+dy*3))continue;
+      let clear=true;for(let j=1;j<=Math.ceil(Math.abs(offset));j++){let step=Math.sign(offset)*Math.min(j,Math.abs(offset));if(!fits(p.x+(dx?0:step),p.y+(dx?step:0))){clear=false;break}}
+      if(clear){chosen=offset;break}
+    }
+    if(chosen){let shifted=sweep(dx?0:Math.sign(chosen),dx?Math.sign(chosen):0,Math.min(left,Math.abs(chosen)));travel+=shifted;left-=shifted;if(left>.001)travel+=sweep(dx,dy,left)}
   }
   p.move=travel>.01?1:0;p.walk+=travel;p.slide=p.move&&onIce(p)?.28:0;return !!p.move;
 }
@@ -216,9 +242,9 @@ function shoot(p){if(p.cd>0||p.dead||p.respawn>0)return;let a=dirs[p.dir],tier=p
 function spawnEnemy(){if(pending<=0)return;let positions=Array.from({length:Math.floor((W-64)/T)+1},(_,i)=>32+i*T);for(let i=positions.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[positions[i],positions[j]]=[positions[j],positions[i]]}let x=positions.find(x=>passable(x,32,null,15));if(x===undefined)return;const q=rand();let kind;if(stage===1){kind=spawnedCount===0?'basic':spawnedCount===2?'hunter':spawnedCount===5?'gunner':q<.43?'scout':q<.84?'basic':'raider'}else if(stage===2){kind=spawnedCount===3?'gunner':spawnedCount===5?'hunter':q<.31?'scout':q<.59?'basic':q<.78?'raider':q<.91?'heavy':'hunter'}else{kind=pending%7===0?'hunter':pending%8===0?'breacher':pending%6===0?'gunner':q<.20?'scout':q<.39?'basic':q<.57?'raider':q<.70?'heavy':q<.82?'gunner':q<.94?'hunter':'breacher'}const hp=kind==='heavy'?(stage<4?2:3):kind==='breacher'?2:1;enemies.push({netId:++entitySerial,x,y:32,dir:2,team:'enemy',kind,hp,max:hp,tier:kind==='breacher'?4:kind==='heavy'&&stage>3?2:1,cd:1.3,navPath:[],navBlocked:0,drop:spawnedCount%2===0||rand()<.38,dead:false,move:0,walk:0,spawn:1.1});pending--;spawnedCount++;}
 function burst(x,y,color,n=14,power=90){for(let i=0;i<n;i++){let angle=rand()*Math.PI*2,s=rand()*power+12;particles.push({x,y,vx:Math.cos(angle)*s,vy:Math.sin(angle)*s,life:.25+rand()*.65,max:.9,color,size:1.5+rand()*4})}}
 function explosion(x,y,large=false){burst(x,y,'#ffc365',large?31:16,large?150:100);burst(x,y,'#e96939',large?23:9);burst(x,y,'#6b7162',large?24:12,60);particles.push({x,y,life:.32,max:.32,r:large?28:13,ring:true,color:'#ffd28d'});shake=Math.max(shake,large?5:2);sfx(large?'boom':'coreBoom')}
-function killEnemy(e,owner,allowDrop=true){if(e.dead)return;e.dead=true;score(owner,({heavy:350,scout:150,breacher:450,gunner:300,hunter:250})[e.kind]||200);explosion(e.x,e.y,true);if(e.drop&&allowDrop){let type;if(upgradeDrops<(mode===2?2:1)&&players.some(p=>p.tier<4)){type='upgrade';upgradeDrops++}else{const q=rand();type=q<.30?'upgrade':q<.48?'shield':q<.64?'life':q<.80?'fortify':q<.90?'freeze':'blast'}items.push({x:e.x,y:e.y,type,life:24});sfx('supply')}}
-function damagePlayer(p){if(p.shield>0){burst(p.x,p.y,'#90dfff',9);sfx('shield');return}p.lives--;p.tier=Math.max(1,p.tier-1);explosion(p.x,p.y,true);if(p.lives<=0)p.dead=true;else p.respawn=1.8;if(players.every(p=>p.dead))endGame('ALL TANKS LOST')}
-function collect(p,item){item.life=0;p.lastPickup=++entitySerial;score(p,75);sfx('pickup');burst(p.x,p.y,colors[item.type],18);showBanner(({upgrade:'WEAPON UPGRADED',shield:'ENERGY SHIELD',blast:'FIELD STRIKE',freeze:'EMP FIELD ACTIVE',life:'REINFORCEMENT RECEIVED',fortify:'CORE DEFENSE REPAIRED'})[item.type],1.3);switch(item.type){case'upgrade':p.tier=Math.min(4,p.tier+1);p.upgradeFx=1.35;p.shield=Math.max(p.shield,2.2);break;case'shield':p.shield=9;break;case'blast':enemies.forEach(e=>killEnemy(e,p,false));break;case'freeze':freeze=8;break;case'life':p.lives++;break;case'fortify':base.hp=Math.min(base.max,base.hp+3);fortify=13;buildPerimeter(true);break}}
+function killEnemy(e,owner,allowDrop=true){if(e.dead)return;e.dead=true;score(owner,({heavy:350,scout:150,breacher:450,gunner:300,hunter:250})[e.kind]||200);explosion(e.x,e.y,true);if(e.drop&&allowDrop){let type;if(upgradeDrops<(mode===2?2:1)&&players.some(p=>p.tier<4)){type='upgrade';upgradeDrops++}else if(speedDrops<(mode===2?2:1)&&players.some(p=>(p.speedLevel||0)<3)){type='speed';speedDrops++}else{const q=rand();type=q<.22?'upgrade':q<.37?'speed':q<.52?'shield':q<.66?'life':q<.80?'fortify':q<.91?'freeze':'blast';if(type==='speed'&&players.every(p=>(p.speedLevel||0)>=3))type='shield'}items.push({x:e.x,y:e.y,type,life:24});sfx('supply')}}
+function damagePlayer(p){if(p.shield>0){burst(p.x,p.y,'#90dfff',9);sfx('shield');return}p.lives--;p.tier=Math.max(1,p.tier-1);p.speedLevel=Math.max(0,(p.speedLevel||0)-1);explosion(p.x,p.y,true);if(p.lives<=0)p.dead=true;else p.respawn=1.8;if(players.every(p=>p.dead))endGame('ALL TANKS LOST')}
+function collect(p,item){item.life=0;p.lastPickup=++entitySerial;score(p,75);sfx('pickup');burst(p.x,p.y,colors[item.type],18);showBanner(({upgrade:'WEAPON UPGRADED',speed:'MOBILITY UPGRADED',shield:'ENERGY SHIELD',blast:'FIELD STRIKE',freeze:'EMP FIELD ACTIVE',life:'REINFORCEMENT RECEIVED',fortify:'CORE DEFENSE REPAIRED'})[item.type],1.3);switch(item.type){case'upgrade':p.tier=Math.min(4,p.tier+1);p.upgradeFx=1.35;p.shield=Math.max(p.shield,2.2);break;case'speed':p.speedLevel=Math.min(3,(p.speedLevel||0)+1);p.upgradeFx=1.35;break;case'shield':p.shield=9;break;case'blast':enemies.forEach(e=>killEnemy(e,p,false));break;case'freeze':freeze=8;break;case'life':p.lives++;break;case'fortify':base.hp=Math.min(base.max,base.hp+3);fortify=13;buildPerimeter(true);break}}
 // A hit cuts a consistent two-tile section centered on the nearest grid seam.
 // Only the first impacted row/column is damaged; an empty neighboring tile stays empty.
 function breakWallPair(b,x,y){
@@ -343,10 +369,10 @@ function enemyAI(e,dt){
   }
 }
 function readControlInput(){let gp=gamepads[0],dir=-1;for(let key of keys){let d=keyDirections[key];if(d!==undefined)dir=d}if(gp){let x=gp.axes[0]||0,y=gp.axes[1]||0;if(Math.abs(x)>.3||Math.abs(y)>.3)dir=Math.abs(x)>Math.abs(y)?(x>0?1:3):(y>0?2:0);[12,15,13,14].forEach((b,k)=>{if(gp.buttons[b]?.pressed)dir=k})}return {dir,fire:keys.has(' ')||!!gp?.buttons[0]?.pressed||!!gp?.buttons[7]?.pressed}}
-function inputs(p,i,dt){let input=i===1?(network?.role==='host'&&Date.now()-network.inputAt<750?network.input:null):readControlInput();let d=input?.dir??-1;if(d>=0&&d<=3)moveTank(p,d,138+(p.tier-1)*8,dt);else if(p.slide>0&&onIce(p)){let left=p.slide-dt;moveTank(p,p.dir,80,dt);p.slide=left}else{p.move=0;p.align=null}if(input?.fire)shoot(p)}
+function inputs(p,i,dt){let input=i===1?(network?.role==='host'&&Date.now()-network.inputAt<750?network.input:null):readControlInput();let d=input?.dir??-1;if(d>=0&&d<=3)moveTank(p,d,playerSpeed(p),dt);else if(p.slide>0&&onIce(p)){let left=p.slide-dt;moveTank(p,p.dir,80,dt);p.slide=left}else{p.move=0;p.align=null}if(input?.fire)shoot(p)}
 function update(dt){clock+=dt;if(bannerTimer>0){bannerTimer-=dt;if(bannerTimer<=0)$('banner').classList.add('hidden')}if(state!=='playing')return;elapsed+=dt;base.hitCooldown=Math.max(0,(base.hitCooldown||0)-dt);freeze=Math.max(0,freeze-dt);if(fortify>0){fortify=Math.max(0,fortify-dt);if(fortify===0)expireFortification()}flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*18);
 for(let i=0;i<players.length;i++){let p=players[i];if(p.dead)continue;if(p.respawn>0){p.respawn-=dt;if(p.respawn<=0){let sx=p.id===1?310:522,spot;for(let y of [H-34,H-50,H-18])for(let x of [sx,sx-16,sx+16,sx-32,sx+32])if(!spot&&passable(x,y,p,undefined,0))spot={x,y};if(spot){p.respawn=0;p.x=spot.x;p.y=spot.y;p.dir=0;p.shield=4.5;showBanner('REINFORCEMENT DEPLOYED',1);sfx('respawn')}else p.respawn=.35}continue}p.shield=Math.max(0,p.shield-dt);p.upgradeFx=Math.max(0,(p.upgradeFx||0)-dt);p.cd=Math.max(0,p.cd-dt);p.recoil=Math.max(0,(p.recoil||0)-dt);inputs(p,i,dt);for(let item of items)if(item.life>0&&dist(item,p)<25)collect(p,item)}
-if(transition>0){transition-=dt;if(transition<=0){setStage(stage+1,true);return}}else{spawnTimer-=dt;if(spawnTimer<=0&&pending>0&&enemies.length<(Math.min(5,3+Math.floor((stage-1)/2))+(mode===2?1:0))){spawnEnemy();spawnTimer=Math.max(1.15,2.8-(stage-1)*.15)}for(let e of enemies)enemyAI(e,dt);for(let b of shots){b.life-=dt;if(b.life>0)updateBullet(b,dt);if(state==='over')break}enemies=enemies.filter(e=>!e.dead);shots=shots.filter(b=>b.life>0);if(state==='playing'&&pending===0&&enemies.length===0){players.forEach(p=>{if(!p.dead){score(p,500);p.lives=Math.min(p.lives+1,Math.max(4,p.lives));}});transition=2.8;shots=[];showBanner('SECTOR SECURED · +500',2.7);sfx('clear')}}
+if(transition>0){transition-=dt;if(transition<=0){setStage(stage+1,true);return}}else{spawnTimer-=dt;if(spawnTimer<=0&&pending>0&&enemies.length<(Math.min(5,3+Math.floor((stage-1)/2))+(mode===2?1:0))){spawnEnemy();spawnTimer=Math.max(1.15,2.8-(stage-1)*.15)}for(let e of enemies)enemyAI(e,dt);for(let b of shots){b.life-=dt;if(b.life>0)updateBullet(b,dt);if(state==='over')break}enemies=enemies.filter(e=>!e.dead);shots=shots.filter(b=>b.life>0);if(state==='playing'&&pending===0&&enemies.length===0){players.forEach(p=>{if(!p.dead){score(p,500);p.lives=Math.min(p.lives+1,Math.max(4,p.lives));}});clearTime=Math.round(elapsed*1000);transition=2.8;shots=[];showBanner('SECTOR SECURED · '+formatClearTime(clearTime)+' · +500',2.7);sfx('clear');if(typeof submitClear==='function')submitClear(stage,clearTime,players.reduce((sum,p)=>sum+p.score,0))}}
 for(let i of items)i.life-=dt;items=items.filter(i=>i.life>0);for(let p of particles){p.life-=dt;if(!p.ring){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.1,dt);p.vy*=Math.pow(.1,dt)}}particles=particles.filter(p=>p.life>0);updateHUD();}
 // A hand-drawn, original industrial battlefield. Rendering uses canvas geometry only.
 const floor=document.createElement('canvas');floor.width=W;floor.height=H;const fc=floor.getContext('2d');
@@ -397,7 +423,7 @@ function drawItem(i){if(i.life<3&&Math.floor(clock*6)%2===0)return;let a=Math.si
 function render(){ctx.clearRect(0,0,W,H);ctx.save();if(shake>0)ctx.translate(Math.sin(clock*81)*shake,Math.cos(clock*99)*shake);ctx.drawImage(floor,0,0);for(let y=0;y<R;y++)for(let x=0;x<C;x++)if(grid[y][x]&&grid[y][x]!==4)cell(x,y,grid[y][x]);drawCore();for(let i of items)drawItem(i);for(let p of players)drawTank(p);for(let e of enemies)drawTank(e);for(let b of shots){if(theme.kind==='snow'||theme.kind==='desert'){ctx.strokeStyle='#342d38bb';ctx.lineWidth=b.tier===4?6:4.5;ctx.beginPath();ctx.moveTo(b.x-b.vx*.028,b.y-b.vy*.028);ctx.lineTo(b.x,b.y);ctx.stroke()}ctx.strokeStyle=b.team==='enemy'?'#ff8b67':'#ffdf95';ctx.lineWidth=b.tier===4?4:2.5;ctx.beginPath();ctx.moveTo(b.x-b.vx*.028,b.y-b.vy*.028);ctx.lineTo(b.x,b.y);ctx.stroke();rect(b.x-2,b.y-2,4,4,'#fff6ca')}for(let y=0;y<R;y++)for(let x=0;x<C;x++)if(grid[y][x]===4)vegetation(x,y);for(let p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1);if(p.ring){ctx.beginPath();ctx.strokeStyle=p.color;ctx.lineWidth=3;ctx.arc(p.x,p.y,p.r*(1-p.life/p.max)+4,0,Math.PI*2);ctx.stroke()}else rect(p.x,p.y,p.size,p.size,p.color)}ctx.globalAlpha=1;if(flash>0){ctx.fillStyle='#ff624329';ctx.fillRect(0,0,W,H)}if(freeze>0){ctx.strokeStyle='#a5f8ee88';ctx.lineWidth=5;ctx.strokeRect(2,2,W-4,H-4)}ctx.restore()}
 function menuState(){if(network&&typeof leaveRoom==='function')leaveRoom();state='menu';stage=1;mode=1;players=[newPlayer(1)];makeMap(1);enemies=[{x:64,y:90,dir:2,team:'enemy',kind:'heavy',hp:3,max:3,walk:0},{x:610,y:64,dir:2,team:'enemy',kind:'scout',hp:1,walk:0},{x:762,y:254,dir:3,team:'enemy',kind:'basic',hp:1,walk:0},{x:220,y:199,dir:1,team:'enemy',kind:'raider',hp:1,walk:0}];shots=[];items=[];particles=[];pending=0;freeze=0;fortify=0;transition=0;$('overlay').innerHTML=menuHTML;$('overlay').classList.remove('hidden');$('banner').classList.add('hidden');$('pause').disabled=true;$('restart').disabled=true;bindMenu();updateHUD(true)}
 const menuHTML=$('overlay').innerHTML;
-function bindMenu(){$('solo').onclick=()=>start(1);if($('online'))$('online').onclick=()=>openOnlineMenu()}
+function bindMenu(){$('solo').onclick=()=>typeof requireNickname==='function'?requireNickname(()=>start(1)):start(1);if($('online'))$('online').onclick=()=>openOnlineMenu()}
 function overlayMenu(title,subtitle,actions,results=''){$('overlay').innerHTML=`<div class="menu"><div class="menu-kicker"><span></span> IRON OUTPOST <span></span></div><div class="pause-title">${title}</div><p>${subtitle}</p>${results}<div>${actions.map(([id,label])=>`<button class="menu-action" id="${id}">${label}</button>`).join('')}</div></div>`;$('overlay').classList.remove('hidden')}
 function pause(){if(network?.role==='guest'||state==='over'||state==='menu')return;if(state==='paused'){state='playing';$('overlay').classList.add('hidden');$('pause').innerHTML='Ⅱ <span>Pause</span>';keys.clear();updateHUD(true)}else{state='paused';keys.clear();$('pause').innerHTML='▶ <span>Resume</span>';overlayMenu('PAUSED','The defense will continue when you are ready.',[['resumeGame','Resume mission'],['retryGame','Restart campaign'],['returnMenu','Main menu']]);$('resumeGame').onclick=pause;$('retryGame').onclick=()=>start(mode);$('returnMenu').onclick=menuState;updateHUD(true)}}
 function endGame(reason){if(state==='over')return;state='over';sfx('fail');keys.clear();$('banner').classList.add('hidden');$('pause').disabled=true;let total=players.reduce((s,p)=>s+p.score,0);overlayMenu('MISSION FAILED',reason,[['retryGame','Play again'],['returnMenu','Main menu']],`<div class="results"><div><small>SCORE</small><b>${pad(total)}</b></div><div><small>SECTOR</small><b>${String(stage).padStart(2,'0')}</b></div></div>`);$('retryGame').onclick=()=>start(mode);$('returnMenu').onclick=menuState;updateHUD(true)}
