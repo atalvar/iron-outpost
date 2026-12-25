@@ -20,3 +20,5 @@ Enemy routes use A* pathfinding, with breaching costs, dynamic congestion and al
 Six stage families rotate and vary on repeat: industrial outpost, frozen frontier, desert ruins, city blackout, volcanic quarry, alpine forest. Weapon tiers have distinct visible armor and cannon models. The campaign starts with four lives, eight core health points, slower waves and guaranteed early upgrade drops; enemy pressure gradually increases in later sectors.
 
 Enemy spawn locations are unmarked and randomized along the northern edge. Enemies choose randomized breach or flank routes, occasionally make short detours, and actively shoot through masonry along their planned paths. A cannon impact clears a two-block-wide row of destructible terrain when both blocks exist. Movement and projectile collision use separate oriented hull footprints.
+
+Held direction keys use last-pressed priority, automatically falling back when released. Steering aligns to tile seams when safe, with a rotation-independent terrain collision footprint and consistent front-layer wall damage. Every collected supply produces an original retro sound on both online clients.
