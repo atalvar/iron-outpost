@@ -16,3 +16,5 @@ GitHub Pages serves the static frontend in `public/`; the room/signaling API run
 All graphics and sound effects are original procedural assets, not extracted from any other game.
 
 Enemy routes use A* pathfinding, with breaching costs, dynamic congestion and alternate attacks on the core. Special enemies include Hunters, Gunners and Breachers. Dense maps include breakable masonry bands, reinforced steel, water, vegetation and ice.
+
+Six stage families rotate and vary on repeat: industrial outpost, frozen frontier, desert ruins, city blackout, volcanic quarry, alpine forest. Weapon tiers have distinct visible armor and cannon models. The campaign starts with four lives, eight core health points, slower waves and guaranteed early upgrade drops; enemy pressure gradually increases in later sectors.
