@@ -1,1 +1,1 @@
-{"name":"iron-outpost","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node scripts/test.mjs"}}
+{"name":"iron-outpost","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node scripts/test.mjs && node scripts/game-ai.test.mjs"}}
