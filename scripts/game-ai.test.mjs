@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';import vm from 'node:vm';import assert from 'node:assert/strict';
-const ctx=new Proxy({}, {get(o,k){if(k==='createLinearGradient')return()=>({addColorStop(){}});return o[k]||(()=>{});},set(o,k,v){o[k]=v;return true}});const nodes={};function el(id){return nodes[id]??={id,innerHTML:'',textContent:'',disabled:false,classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return Array.from({length:5},()=>el(Math.random()))},getContext(){return ctx},addEventListener(){}}}let randomSeed=41021;const testMath=Object.create(Math);testMath.random=()=>{randomSeed=(Math.imul(randomSeed,1664525)+1013904223)|0;return (randomSeed>>>0)/4294967296};const events={};const sandbox={Math:testMath,document:{getElementById:el,createElement:()=>el(Math.random()),querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(type,fn){events[type]=fn}},location:{hostname:'example.invalid',search:''},URLSearchParams,Date,navigator:{},localStorage:{getItem(){return null},setItem(){}},requestAnimationFrame(){},console};vm.createContext(sandbox);vm.runInContext(await readFile(new URL('../public/game.js',import.meta.url),'utf8'),sandbox);const run=s=>vm.runInContext(s,sandbox);
+const ctx=new Proxy({}, {get(o,k){if(k==='createLinearGradient'||k==='createRadialGradient')return()=>({addColorStop(){}});return o[k]||(()=>{});},set(o,k,v){o[k]=v;return true}});const nodes={};function el(id){return nodes[id]??={id,innerHTML:'',textContent:'',disabled:false,classList:{add(){},remove(){},toggle(){}},querySelectorAll(){return Array.from({length:5},()=>el(Math.random()))},getContext(){return ctx},addEventListener(){}}}let randomSeed=41021;const testMath=Object.create(Math);testMath.random=()=>{randomSeed=(Math.imul(randomSeed,1664525)+1013904223)|0;return (randomSeed>>>0)/4294967296};const events={};const sandbox={Math:testMath,document:{getElementById:el,createElement:()=>el(Math.random()),querySelectorAll:()=>[],addEventListener(){}},window:{addEventListener(type,fn){events[type]=fn}},location:{hostname:'example.invalid',search:''},URLSearchParams,Date,navigator:{},localStorage:{getItem(){return null},setItem(){}},requestAnimationFrame(){},console};vm.createContext(sandbox);for(const file of ['sectors.js','game.js','look.js'])vm.runInContext(await readFile(new URL('../public/'+file,import.meta.url),'utf8'),sandbox);const run=s=>vm.runInContext(s,sandbox);
 run('start(1);');assert.equal(run('mode'),1);assert.equal(run('base.y'),584);assert(run('grid[37][22]===1&&grid[37][29]===1&&grid[37][26]===0'));assert(run('passable(players[0].x,players[0].y,players[0])'));run('keys.add("arrowup");');assert.equal(run('readControlInput().dir'),0);run('keys.clear();keys.add("d");keys.add(" ")');assert.equal(run('readControlInput().dir'),1);assert(run('readControlInput().fire'));run('keys.clear();keys.add("enter")');assert(!run('readControlInput().fire'));run('keys.clear();start(2)');assert.equal(run('mode'),1);run('network={role:"host"};start(2);');assert.equal(run('players.length'),2);run('network=null;start(1);');
 // Controlled maze: a steel band with one open route requires a significant detour.
 const setup=`start(1);players=[];enemies=[];shots=[];pending=0;base={x:416,y:584,hp:500,max:500};grid=Array.from({length:R},()=>Array(C).fill(0));elapsed=0;let testEnemy={netId:123,navWanderEligible:false,x:416,y:32,dir:2,team:'enemy',kind:'basic',hp:1,max:1,tier:1,cd:0,walk:0,spawn:0,dead:false,navPath:[]};enemies=[testEnemy];`;
@@ -110,17 +110,18 @@ console.log('Mobility upgrades, direct turns, wall stops, corner assistance, sec
 const markup=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
 assert(markup.includes('<section id="recordPanel"')&&markup.indexOf('id="recordPanel"')>markup.indexOf('<aside id="gameSidebar">')&&markup.indexOf('id="recordPanel"')<markup.indexOf('</aside>'));
 assert(!markup.includes('id="recordDialog"'));
+for(const file of ['sectors','game','look','music','records','ui','online'])assert(markup.includes('src="'+file+'.js'));
 const recordNodes={},calls=[];
-function recordNode(id){return recordNodes[id]??={id,value:'',textContent:'',children:[],classList:{add(){}},addEventListener(){},replaceChildren(){this.children=[]},appendChild(n){this.children.push(n)},focus(){},scrollIntoView(){}}}
-const ui={location:{hostname:'example.invalid'},localStorage:{getItem(){return 'Test Tank'},setItem(){}},$:recordNode,network:null,mode:1,stage:1,state:'playing',clearTime:null,document:{hidden:false,createElement:()=>recordNode(Math.random())},formatClearTime:n=>String(n),updateHUD(){},setTimeout(fn){fn()},setInterval(){},fetch:async(url,opts)=>{const body=JSON.parse(opts.body);calls.push({url,body});return {ok:true,json:async()=>url.endsWith('submit')?{personalBest:true}:{records:[{display_name:'Test Tank',clear_ms:32200,score:1050}]}}}};
+function recordNode(id){return recordNodes[id]??={id,value:'',textContent:'',children:[],classList:{add(){}},addEventListener(){},replaceChildren(){this.children=[]},appendChild(n){this.children.push(n)},focus(){},setAttribute(){}}}
+const ui={location:{hostname:'example.invalid'},localStorage:{getItem(){return 'Test Tank'},setItem(){}},$:recordNode,network:null,mode:1,stage:1,state:'playing',clearTime:null,document:{hidden:false,createElement:()=>recordNode(Math.random())},formatClearTime:n=>String(n),updateHUD(){},clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),setTimeout(fn){fn()},clearTimeout(){},setInterval(){},fetch:async(url,opts)=>{const body=JSON.parse(opts.body);calls.push({url,body});return {ok:true,json:async()=>url.endsWith('submit')?{personalBest:true}:{records:[{display_name:'Test Tank',clear_ms:32200,score:1050}]}}}};
 vm.createContext(ui);vm.runInContext(await readFile(new URL('../public/records.js',import.meta.url),'utf8'),ui);
 await new Promise(r=>setImmediate(r));
-assert.equal(recordNodes.recordMode.value,'solo');assert.equal(recordNodes.recordSector.value,1);assert.equal(recordNodes.recordRows.children.length,1);
-recordNodes.recordSector.value=3;await recordNodes.recordSector.onchange();vm.runInContext('syncRecordsToGame()',ui);assert.equal(recordNodes.recordSector.value,3);
-vm.runInContext('stage=2;network={role:"host"};mode=2;syncRecordsToGame()',ui);await new Promise(r=>setImmediate(r));assert.equal(recordNodes.recordMode.value,'coop');assert.equal(recordNodes.recordSector.value,2);
+const shown=()=>vm.runInContext('recordKey(selectedRecords())',ui);assert.equal(shown(),'solo:1:rebalanced');assert.equal(recordNodes.recordRows.children.length,1);
+recordNodes.recordCoop.onclick();vm.runInContext('syncRecordsToGame()',ui);assert.equal(shown(),'coop:1:rebalanced');
+vm.runInContext('stage=2;network={role:"host"};mode=2;syncRecordsToGame()',ui);await new Promise(r=>setImmediate(r));assert.equal(shown(),'coop:2:rebalanced');
 vm.runInContext('mode=1;network=null;stage=1;syncRecordsToGame()',ui);await new Promise(r=>setImmediate(r));await vm.runInContext('submitClear(1,32200,1050)',ui);await new Promise(r=>setImmediate(r));
 assert(calls.some(c=>c.url.endsWith('submit')&&c.body.clearMs===32200));assert.equal(recordNodes.recordStatus.textContent,'New best time saved!');assert.equal(ui.state,'playing');
-console.log('Inline sidebar leaderboard rendering, auto-selection, manual filters and post-clear refresh passed.');
+console.log('Inline sidebar leaderboard rendering, auto-selection, solo/co-op switch and post-clear refresh passed.');
 // Pressure ramps through sectors, two-player games have proportionate extra enemies,
 // and consumable effects still offer useful relief without trivializing the wave.
 run('network=null;start(1);');assert.equal(run('waveSize(1,1)'),11);assert.equal(run('waveSize(2,1)'),14);assert.equal(run('waveSize(1,2)'),15);assert.equal(run('activeEnemyLimit(1,1)'),4);assert.equal(run('activeEnemyLimit(1,2)'),6);assert(run('activeEnemyLimit(6,1)>activeEnemyLimit(1,1)&&spawnDelay(6)<spawnDelay(1)&&enemyPace(6)>enemyPace(1)&&enemyFireScale(6)<enemyFireScale(1)'));
@@ -131,9 +132,8 @@ run('setStage(3,true);pending=0;enemies=[];update(.016)');assert.equal(run('play
 run('start(1);grid=Array.from({length:R},()=>Array(C).fill(0));pbox=players[0];pbox.x=240;pbox.y=192;pbox.shield=0;testEnemy={x:128,y:192,dir:2,team:"enemy",kind:"basic",cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];shots=[];');
 assert.equal(run('enemyTarget(testEnemy,2)?.aim'),1);
 run('let oldRandom=Math.random;Math.random=()=>.10;testEnemy.nextPlayerDecision=0;enemyAI(testEnemy,.016);');assert(run('testEnemy.aimDir===1&&testEnemy.dir===1&&shots.length===0'));run('for(let i=0;i<30&&shots.length===0;i++){elapsed+=.016;enemyAI(testEnemy,.016)}');assert(run('shots.some(b=>b.team==="enemy"&&b.vx>0)&&testEnemy.fireHold>0&&testEnemy.dir===1'));run('Math.random=oldRandom');
-assert.equal(recordNodes.recordRuleset.value,'rebalanced');assert(calls.some(c=>c.url.endsWith('submit')&&c.body.ruleset==='rebalanced'));
-recordNodes.recordRuleset.value='previous';await recordNodes.recordRuleset.onchange();assert.equal(calls.at(-1).body.ruleset,'previous');
-console.log('Balanced wave pressure, co-op scaling, extra-life cadence, shorter boosts, opportunistic fire, and ruleset filtering passed.');
+assert(calls.some(c=>c.url.endsWith('submit')&&c.body.ruleset==='rebalanced'));
+console.log('Balanced wave pressure, co-op scaling, extra-life cadence, shorter boosts, and opportunistic fire passed.');
 // Shots use the front centerline in every orientation and hold the tank's facing long enough
 // for the shot to leave the cannon, rather than snapping sideways on the next frame.
 for(let direction=0;direction<4;direction++){
@@ -149,12 +149,48 @@ assert(!run('maybePlayerShot(testEnemy,2)'));assert(run('testEnemy.nextPlayerDec
 run('Math.random=()=>.05');assert(!run('maybePlayerShot(testEnemy,2)'));run('elapsed=testEnemy.nextPlayerDecision+.01');assert(run('maybePlayerShot(testEnemy,2)'));assert.equal(run('testEnemy.aimDir'),1);
 run('pbox.y+=32;for(let i=0;i<30&&testEnemy.aimDir!=null;i++)serviceEnemyFire(testEnemy,.016)');assert.equal(run('shots.length'),0);run('Math.random=oldRandom');
 console.log('Front-only cannon direction, recoil-facing lock, randomized targeting and aim cancellation passed.');
-// The tactical brief is removed, with explicit sidebar/game anchors for responsive height synchronization.
-assert(!markup.includes('TACTICAL BRIEF'));assert(markup.includes('id="gameWindow"')&&markup.includes('id="gameSidebar"'));
-const css=await readFile(new URL('../public/style.css',import.meta.url),'utf8');assert(css.includes('height:var(--game-window-height,auto)')&&css.includes('max-height:var(--game-window-height,none)'));
-recordNodes.gameWindow.getBoundingClientRect=()=>({height:812});let sidebarHeight='';recordNodes.gameSidebar.style={setProperty(name,value){if(name==='--game-window-height')sidebarHeight=value}};
-vm.runInContext('syncSidebarHeight()',ui);assert.equal(sidebarHeight,'812px');
-console.log('Responsive sidebar height synchronizes with the game panel.');
 // A co-op guest must not interpolate a firing tank sideways away from its cannon.
 run('network={role:"host"};start(2);grid=Array.from({length:R},()=>Array(C).fill(0));testEnemy={netId:876,x:120,y:192,dir:2,team:"enemy",kind:"basic",cd:0,walk:0,spawn:0,hp:1,tier:1,navWanderEligible:false,navPath:[]};enemies=[testEnemy];let aimHost={seq:0},aimGuest={started:false,lastSeq:-1};let aimFirst=JSON.parse(JSON.stringify(snapshot(aimHost)));network={role:"guest"};receiveSnapshot(aimGuest,aimFirst);network={role:"host"};enemies[0].x=143;enemies[0].dir=1;enemies[0].fireDir=1;enemies[0].fireHold=.24;let aimNext=JSON.parse(JSON.stringify(snapshot(aimHost)));network={role:"guest"};receiveSnapshot(aimGuest,aimNext);');assert(run('enemies[0].x===143&&enemies[0].dir===1&&enemies[0].tx===143&&enemies[0].fireHold>0'));
 console.log('Guest firing pose and position are synchronized without side drift.');
+
+// --- Sectors 7-50, medals, belts, gates, barrels, bosses and looks
+run('network=null');
+assert.equal(run('names.length'),50);assert.equal(run('new Set(names).size'),50);assert.equal(run('THEMES.length'),50);
+// Leaderboard times exist for the first sectors: their maps and waves must never change.
+const {createHash}=await import('node:crypto');
+const firstSix=[1,2,3,4,5,6].map(n=>{run(`start(1);setStage(${n})`);return run('grid.map(r=>r.join("")).join("")')+run(`[waveSize(${n},1),activeEnemyLimit(${n},1),spawnDelay(${n}).toFixed(6),enemyPace(${n}).toFixed(6),enemyFireScale(${n}).toFixed(6)].join()`)}).join('|');
+assert.equal(createHash('sha256').update(firstSix).digest('hex'),'c513465ef087fadb299c9df5ae316aed389746d02092e21a774af5f0b7f63953');
+const maps=new Set(),floors=new Set();
+for(let n=1;n<=50;n++){
+  run(`start(1,${n});render()`);maps.add(run('grid.map(r=>r.join("")).join("")'));floors.add(run('JSON.stringify([theme.floor,theme.decor,theme.accent,theme.weather])'));
+  assert(run('players.every(p=>passable(p.x,p.y,p)&&passable(p.x,p.y-10,p))'),'start blocked in '+n);assert(run('perimeter.every(([x,y])=>grid[y][x]===1)'));
+  assert(run('grid.length===R&&grid.every(r=>r.length===C&&r.every(v=>Number.isInteger(v)&&v>=0&&v<=9))'),'tiles in '+n);
+  assert.equal(run('typeof theme.music'),'string');
+  const [gold,silver,bronze]=run(`medalTimes(${n})`);assert(gold<silver&&silver<bronze&&gold/1000>run(`BALANCE.firstSpawn+(waveSize(${n},1)-1)*spawnDelay(${n})`));
+}
+assert.equal(maps.size,50);assert.equal(floors.size,50);
+for(let n=7;n<50;n++)assert(run(`waveSize(${n+1},1)>=waveSize(${n},1)&&spawnDelay(${n+1})<spawnDelay(${n})&&enemyPace(${n+1})>enemyPace(${n})`));
+const empty='grid=Array.from({length:R},()=>Array(C).fill(0));enemies=[];shots=[];gates=[];barrels=[];';
+run('start(1);'+empty+'let bp=players[0];bp.x=160;bp.y=320;for(let y=0;y<R;y++)grid[y][9]=grid[y][10]=6;moveTank(bp,0,100,.1)');const withBelt=320-run('bp.y');run('bp.y=320;moveTank(bp,2,100,.1)');assert(withBelt>17&&run('bp.y')-320<7);
+run('bp.move=0;bp.y=320;tickSector(.1)');assert(run('bp.y')<320);
+run(empty+'gates=[{x:20,y:10,k:0,shut:false,t:.01}];tickSector(.02)');assert.equal(run('grid[10][20]+grid[11][21]'),4);run('gates[0].t=.01;tickSector(.02)');assert.equal(run('grid[10][20]+grid[11][21]'),0);
+run('bp.x=336;bp.y=176;gates[0].t=.01;tickSector(.02)');assert(!run('gates[0].shut'),'a gate must not close on a tank');
+run(empty+'bp.x=600;bp.y=500;for(let j=8;j<12;j++)for(let i=8;i<14;i++)grid[j][i]=1;barrels=[{x:8,y:10},{x:11,y:10}];enemies=[{team:"enemy",kind:"heavy",x:176,y:140,dir:2,hp:3,max:3,spawn:0}];updateBullet({x:144,y:200,vx:0,vy:-360,team:"player",owner:bp,tier:1,life:2},.07)');assert.equal(run('barrels.length'),0);assert(run('enemies[0].dead&&grid[10][9]===0'));
+run(empty+'let wd={team:"enemy",kind:"warden",x:160,y:160,dir:2,hp:2,max:2,guard:3,spawn:0};enemies=[wd];let up=()=>updateBullet({x:160,y:200,vx:0,vy:-360,team:"player",owner:bp,tier:1,life:2},.08);up()');assert.equal(run('wd.hp'),2);assert.equal(run('wd.guard'),2);run('up();up();up()');assert.equal(run('wd.hp'),1);
+run('start(1,10);enemies=[];pending=1;spawnEnemy()');assert(run('enemies[0].kind==="boss"&&enemies[0].hp>=12'));run('drawTank(enemies[0]);enemies[0].spawn=0;enemies[0].cd=0;shots=[];shoot(enemies[0])');assert.equal(run('shots.length'),3);
+run('start(1,20);players[0].tier=2;players[0].lives=1;restart()');assert(run('stage===20&&players[0].lives===4&&players[0].tier===4'));
+run('start(1,50);pending=0;enemies=[];update(.016);for(let i=0;i<200;i++)update(.016)');assert.equal(run('state'),'over');
+key('keydown','r');assert.equal(run('state+stage'),'playing50');run('elapsed=9');key('keydown','Enter');assert(run('elapsed===9&&!keys.size'),'Enter does nothing');
+assert(run('cleanLook({hull:99,color:-1,camo:"x"}).hull===0&&cleanLook(null)===null'));
+run('for(const k in PARTS)PARTS[k].o.forEach((_,i)=>[1,2,3,4].forEach(tier=>paintTank(ctx,{...PLAIN_LOOKS[0],[k]:i},tier)))');
+run('network={role:"host",guestLook:null};start(2,9);receiveInput(network,{dir:1,fire:true,look:{hull:2,color:4}});let beltHost={seq:0},beltSnap=JSON.parse(JSON.stringify(snapshot(beltHost)));');assert.equal(run('beltSnap.players[1].look.color'),4);assert(run('beltSnap.gates.length>0'));
+run('let snapGrid=grid.map(r=>r.join("")).join("");network={role:"guest"};grid=[];gates=[];receiveSnapshot({started:false,lastSeq:-1},beltSnap)');assert(run('grid.map(r=>r.join("")).join("")===snapGrid&&gates.length>0&&stage===9'));
+assert(run('JSON.stringify(beltSnap).length<90000'),'snapshots must fit the relay');
+// The clock and the enemies wait for the first move or shot, also after a restart.
+run('network=null;start(1,3);keys.clear();for(let i=0;i<300;i++)waitForMove(.016)');assert(run('!rolling&&elapsed===0&&enemies.length===0&&pending===waveSize(3,1)'));
+run('keys.add("w");waitForMove(.016)');assert(run('rolling'));run('keys.clear();restart()');assert(run('!rolling&&stage===3'));
+run('network={role:"host",input:{dir:-1,fire:true}};waitForMove(.016)');assert(run('rolling'),'the guest can start the sector too');run('network=null');
+run('items=[];pickups.forEach(type=>drawItem({type,x:99,y:99,life:9}))');
+for(const file of ['favicon','apple-touch-icon','icon-192','icon-512','maskable','share'])assert((await readFile(new URL('../public/'+file+'.png',import.meta.url))).length>500);
+assert.equal(JSON.parse(await readFile(new URL('../public/app.webmanifest',import.meta.url),'utf8')).icons.length,3);
+console.log('50 distinct sectors, unchanged first six, medals, belts, gates, barrels, wardens, bosses, restart, looks and co-op sync passed.');
